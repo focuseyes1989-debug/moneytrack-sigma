@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "incremental": true },
+  "include": [
+    "next-env.d.ts",
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "components/**/*.ts",
+    "components/**/*.tsx",
+    "lib/**/*.ts",
+    "lib/**/*.tsx",
+    "types/**/*.ts",
+    "auth.ts",
+    "auth.config.ts",
+    "proxy.ts",
+    "instrumentation.ts",
+    ".next-e2e/types/**/*.ts"
+  ],
+  "exclude": ["node_modules", "tests", "coverage", "tmp"]
+}

@@ -1,0 +1,27 @@
+import type { BudgetPeriod, BudgetState } from "@/lib/budget";
+import type { Currency } from "@/lib/dashboard/types";
+export type BudgetStatus = {
+  id: string;
+  categoryId: string | null;
+  name: string;
+  nameMy: string;
+  icon: string | null;
+  amount: string;
+  currency: Currency;
+  period: BudgetPeriod;
+  startDate: string;
+  endDate: string;
+  rollover: boolean;
+  repeat: boolean;
+  emailAlerts: boolean;
+  isArchived: boolean;
+  version: number;
+  previousBudgetId: string | null;
+  spent: string;
+  carryIn: string;
+  limit: string;
+  remaining: string;
+  percent: string;
+  state: BudgetState;
+};
+export type BudgetSnapshot = { rows: BudgetStatus[]; pendingRenewals: boolean };

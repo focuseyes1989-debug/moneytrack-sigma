@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "npm run build:vercel",
+  "functions": {
+    "app/api/cron/budgets/route.ts": { "maxDuration": 60 },
+    "app/api/cron/recurring/route.ts": { "maxDuration": 60 },
+    "app/api/reports/route.ts": { "maxDuration": 60 }
+  },
+  "crons": [
+    { "path": "/api/cron/budgets", "schedule": "0 2 * * *" },
+    { "path": "/api/cron/recurring", "schedule": "0 6 * * *" }
+  ]
+}

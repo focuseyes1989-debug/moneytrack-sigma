@@ -1,0 +1,18 @@
+# Local credentials and deployment drafts must never be uploaded as source.
+.env
+.env.*
+.deployment
+.vercel
+.git
+.github
+.husky
+node_modules
+.next
+.next-e2e
+out
+tmp
+coverage
+playwright-report
+test-results
+*.log
+*.tsbuildinfo

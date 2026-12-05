@@ -1,0 +1,90 @@
+name: MoneyTrack quality
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HUSKY: "0"
+      NEXT_TELEMETRY_DISABLED: "1"
+      DATABASE_URL: postgresql://build:build@127.0.0.1:5432/moneytrack_build
+      DIRECT_URL: postgresql://build:build@127.0.0.1:5432/moneytrack_build
+      AUTH_SECRET: moneytrack-ci-build-only-not-a-production-secret-2026
+      APP_URL: https://moneytrack.example.invalid
+      AUTH_URL: https://moneytrack.example.invalid
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run db:validate
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run test:coverage
+      - run: npm run test:ui
+      - run: npm run test:exports
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-coverage
+          path: coverage/unit
+          retention-days: 7
+          if-no-files-found: ignore
+  postgres-and-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HUSKY: "0"
+      NEXT_TELEMETRY_DISABLED: "1"
+      DATABASE_URL: postgresql://build:build@127.0.0.1:1/moneytrack_build
+      DIRECT_URL: postgresql://build:build@127.0.0.1:1/moneytrack_build
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/moneytrack_test?schema=public
+      E2E_PORT: "3100"
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: moneytrack_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d moneytrack_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run test:integration:coverage
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-coverage-and-playwright
+          path: |
+            coverage/integration
+            playwright-report
+            test-results
+          retention-days: 7
+          if-no-files-found: ignore

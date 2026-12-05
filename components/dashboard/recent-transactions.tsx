@@ -1,0 +1,77 @@
+"use client";
+import { useOverviewCurrency } from "./use-overview-currency";
+import { ChartCurrencySelect } from "./chart-currency-select";
+import type { RecentTransaction, Currency } from "@/lib/dashboard/types";
+import { useDashboardLanguage } from "./messages";
+import { CategoryIcon } from "./category-icon";
+import { CategoryName, DateText, EmptyState, MoneyText, SectionHeading, panelClass } from "./ui";
+
+export function RecentTransactions({
+  datasets,
+  preferredCurrency,
+  userId,
+  timeZone,
+}: {
+  datasets: { currency: Currency; data: RecentTransaction[] }[];
+  preferredCurrency: Currency;
+  userId: string;
+  timeZone: string;
+}) {
+  const available = datasets.filter((item) => item.data.length > 0);
+  const [selected, setSelected] = useOverviewCurrency(userId, "recent", preferredCurrency);
+  const current = available.find((item) => item.currency === selected) ?? available[0];
+  const data = current?.data ?? [];
+  const currency = current?.currency ?? preferredCurrency;
+  const { d } = useDashboardLanguage();
+  return (
+    <section aria-label={d("recent")} className={`${panelClass} min-w-0 p-5 sm:p-6`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <SectionHeading title={d("recent")} hint={d("latestTen")} />
+        <ChartCurrencySelect
+          title={d("recent")}
+          currencies={available.map((item) => item.currency)}
+          value={currency}
+          onChange={setSelected}
+        />
+      </div>
+      {data.length === 0 ? (
+        <EmptyState title={d("noTransactions")} hint={d("firstEntry")} />
+      ) : (
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          {data.map((row) => (
+            <li key={row.id} className="flex items-center gap-3 py-4 first:pt-0 last:pb-0">
+              <span
+                className={`shrink-0 rounded-xl p-2.5 ${row.isTransfer ? "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300" : row.type === "INCOME" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}
+              >
+                <CategoryIcon icon={row.category.icon} transfer={row.isTransfer} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium leading-loose">
+                  {row.isTransfer ? (
+                    d(row.type === "INCOME" ? "transferIncome" : "transferExpense")
+                  ) : (
+                    <CategoryName category={row.category} />
+                  )}
+                </p>
+                <p className="truncate text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  {row.note || row.account}
+                </p>
+              </div>
+              <div className="max-w-[55%] text-right">
+                <p
+                  className={`break-words text-sm font-semibold tabular-nums ${row.type === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : ""}`}
+                >
+                  {row.type === "INCOME" ? "+" : "−"}
+                  <MoneyText value={row.amount} currency={row.currency} />
+                </p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  <DateText value={row.date} timeZone={timeZone} />
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,290 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Country flags also render on Windows Chromium. Font art: Twemoji, CC BY 4.0. */
+@font-face {
+  font-family: "Twemoji Country Flags";
+  src: url("/fonts/TwemojiCountryFlags.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+1F1E6-1F1FF;
+}
+
+/* Consistent chevron size and inset across native dropdowns. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+  padding-right: 2.5rem;
+}
+@media (forced-colors: active) {
+  select:not([multiple]):not([size]) {
+    appearance: auto;
+    background-image: none;
+  }
+}
+
+body {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.app-topbar {
+  padding-top: env(safe-area-inset-top);
+}
+
+@layer base {
+  :root {
+    --background: 240 5% 96%;
+    --foreground: 240 10% 4%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 4%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 4%;
+    --primary: 163 94% 24%;
+    --primary-foreground: 0 0% 100%;
+    --income: 163 94% 24%;
+    --income-foreground: 0 0% 100%;
+    --income-subtle: 152 81% 96%;
+    --income-text: 163 94% 24%;
+    --expense: 345 83% 41%;
+    --expense-foreground: 0 0% 100%;
+    --expense-subtle: 356 100% 97%;
+    --expense-text: 345 83% 41%;
+    --destructive: 345 83% 41%;
+    --destructive-foreground: 0 0% 100%;
+    --secondary: 240 5% 96%;
+    --secondary-foreground: 240 6% 10%;
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 5% 34%;
+    --accent: 240 6% 90%;
+    --accent-foreground: 240 6% 10%;
+    --border: 240 6% 90%;
+    --input: 240 4% 46%;
+    --ring: 163 94% 24%;
+    --radius: 0.75rem;
+    --dashboard-grid: #e4e4e7;
+    color-scheme: light;
+  }
+  .dark {
+    --background: 240 10% 4%;
+    --foreground: 0 0% 98%;
+    --card: 240 6% 10%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 6% 10%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 158 64% 52%;
+    --primary-foreground: 166 91% 9%;
+    --income: 158 64% 52%;
+    --income-foreground: 166 91% 9%;
+    --income-subtle: 166 91% 9%;
+    --income-text: 158 64% 52%;
+    --expense: 351 95% 71%;
+    --expense-foreground: 240 10% 4%;
+    --expense-subtle: 343 88% 16%;
+    --expense-text: 351 95% 71%;
+    --destructive: 351 95% 71%;
+    --destructive-foreground: 240 10% 4%;
+    --secondary: 240 4% 16%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 240 4% 16%;
+    --muted-foreground: 240 5% 65%;
+    --accent: 240 4% 16%;
+    --accent-foreground: 0 0% 98%;
+    --border: 240 4% 26%;
+    --input: 240 4% 46%;
+    --ring: 158 64% 52%;
+    --dashboard-grid: #3f3f46;
+    color-scheme: dark;
+  }
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply m-0 bg-background font-sans text-foreground antialiased;
+    line-height: 1.65;
+  }
+  :lang(my) {
+    line-height: 1.8;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: hsl(var(--primary) / 0.22);
+  }
+  input,
+  textarea {
+    scroll-margin-top: 8rem;
+  }
+}
+@layer components {
+  .mt-control {
+    @apply min-h-11 w-full rounded-md border border-input bg-card px-3 py-2 text-base text-foreground shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-destructive/30;
+  }
+  .mt-button {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-input bg-card px-4 py-2 text-sm font-medium text-card-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50;
+  }
+  .mt-panel {
+    @apply rounded-xl border border-border bg-card text-card-foreground shadow-card;
+  }
+  .auth-link {
+    @apply font-semibold text-income-text;
+    text-underline-offset: 4px;
+  }
+}
+.auth-link:hover {
+  text-decoration: underline;
+}
+.budget-bar {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+.budget-bar::-webkit-progress-bar {
+  background: #e2e8f0;
+  border-radius: 999px;
+}
+.budget-bar::-webkit-progress-value {
+  background: currentColor;
+  border-radius: 999px;
+}
+.budget-bar::-moz-progress-bar {
+  background: currentColor;
+  border-radius: 999px;
+}
+.dark .budget-bar,
+.dark .budget-bar::-webkit-progress-bar {
+  background: #334155;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  html,
+  body,
+  .dark {
+    background: #fff !important;
+    color: #111 !important;
+    color-scheme: light;
+    --dashboard-grid: #ddd;
+  }
+  .app-topbar,
+  .no-print {
+    display: none !important;
+  }
+  body > div,
+  main {
+    background: #fff !important;
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .report-root {
+    color: #111 !important;
+  }
+  .report-panel {
+    background: #fff !important;
+    color: #111 !important;
+    border-color: #ddd !important;
+    box-shadow: none !important;
+  }
+  .report-panel p,
+  .report-panel span,
+  .report-panel th,
+  .report-panel td,
+  .report-root > div > p {
+    color: #111 !important;
+  }
+  .report-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .report-chart-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .report-chart-grid > section,
+  .report-summary-grid > article {
+    break-inside: avoid;
+  }
+  .report-table-wrap {
+    overflow: visible !important;
+  }
+  .report-root table {
+    width: 100% !important;
+    table-layout: fixed;
+    font-size: 7.5pt;
+  }
+  .report-root th,
+  .report-root td {
+    padding: 6px !important;
+    min-width: 0 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  .report-root thead {
+    display: table-header-group;
+    background: #f5f5f5 !important;
+  }
+  .report-root tr {
+    break-inside: avoid;
+  }
+  .report-root h1,
+  .report-root h2 {
+    break-after: avoid;
+  }
+  .report-root a {
+    color: #111 !important;
+    text-decoration: none;
+  }
+}
+
+/* Keep swipe navigation available without a large mobile scrollbar. */
+.mobile-scrollbar {
+  scrollbar-width: none;
+}
+.mobile-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .app-topbar nav[aria-label="MoneyTrack"] > a[aria-current="page"] {
+    background: #d1fae5;
+    color: #065f46;
+  }
+  .dark .app-topbar nav[aria-label="MoneyTrack"] > a[aria-current="page"] {
+    background: #064e3b;
+    color: #a7f3d0;
+  }
+}
