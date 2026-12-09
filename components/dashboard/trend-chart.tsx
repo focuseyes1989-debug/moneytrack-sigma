@@ -1,16 +1,10 @@
 "use client";
+import { useTooltipTrigger } from "@/components/charts/use-tooltip-trigger";
+import { ChartInteraction, ChartTooltip as Tooltip } from "@/components/charts/chart-interaction";
 import { formatCurrencyMoney as formatMoney } from "@/lib/currency-display";
 import { useOverviewCurrency } from "./use-overview-currency";
 import { ChartCurrencySelect } from "./chart-currency-select";
-import {
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  CartesianGrid,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Line, LineChart, ResponsiveContainer, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Money, localeFor } from "@/lib/dashboard/math";
 import type { Currency, TrendPoint } from "@/lib/dashboard/types";
 import { useDashboardLanguage } from "./messages";
@@ -25,6 +19,7 @@ export function TrendChart({
   preferredCurrency: Currency;
   userId: string;
 }) {
+  const trigger = useTooltipTrigger();
   const available = datasets.filter(({ data }) =>
     data.some((row) => new Money(row.income).gt(0) || new Money(row.expense).gt(0)),
   );
@@ -67,7 +62,11 @@ export function TrendChart({
       {!hasData ? (
         <EmptyState title={d("noTrend")} hint={d("noTrendHint")} />
       ) : (
-        <div className="h-64 min-w-0 sm:h-72" role="img" aria-label={`${d("trend")} · ${currency}`}>
+        <ChartInteraction
+          className="h-64 min-w-0 sm:h-72"
+          role="img"
+          aria-label={`${d("trend")} · ${currency}`}
+        >
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <LineChart
               data={chart}
@@ -100,18 +99,33 @@ export function TrendChart({
                 tickLine={false}
               />
               <Tooltip
+                trigger={trigger}
+                isAnimationActive={false}
+                wrapperStyle={{ zIndex: 50 }}
                 content={({ active, payload }) => {
                   const month = payload?.[0]?.payload?.month as string | undefined;
                   const exact = data.find((row) => row.month === month);
                   return active && exact ? (
-                    <div className={`${panelClass} p-3 text-xs leading-loose`}>
-                      <p className="mb-1 font-semibold">{label(exact.month)}</p>
-                      <p>
-                        {d("income")}: {formatMoney(exact.income, currency, language)}
-                      </p>
-                      <p>
-                        {d("expense")}: {formatMoney(exact.expense, currency, language)}
-                      </p>
+                    <div className="w-max max-w-[min(20rem,80vw)] rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed text-slate-900 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                      <p className="mb-2 break-words font-semibold">{label(exact.month)}</p>
+                      <dl className="space-y-2">
+                        {[
+                          { name: d("income"), amount: exact.income },
+                          { name: d("expense"), amount: exact.expense },
+                        ].map((row) => (
+                          <div
+                            key={row.name}
+                            className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
+                          >
+                            <dt className="min-w-0 break-words text-slate-600 dark:text-slate-300">
+                              {row.name}
+                            </dt>
+                            <dd className="min-w-0 break-words font-semibold tabular-nums">
+                              {formatMoney(row.amount, currency, language)}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
                     </div>
                   ) : null;
                 }}
@@ -139,7 +153,7 @@ export function TrendChart({
               />
             </LineChart>
           </ResponsiveContainer>
-        </div>
+        </ChartInteraction>
       )}
       {hasData && (
         <details className="mt-4 text-xs text-slate-500 dark:text-slate-400">

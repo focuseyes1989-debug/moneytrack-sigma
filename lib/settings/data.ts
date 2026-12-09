@@ -25,6 +25,8 @@ export async function exportData(user: TransactionUser, format: "json" | "csv") 
         tx.recurringRule.count({ where }),
         tx.attachment.count({ where }),
         tx.tag.count({ where }),
+        tx.debt.count({ where }),
+        tx.debtPayment.count({ where }),
       ]);
       if (counts.reduce((a, b) => a + b, 0) > 20000)
         throw new TransactionError("exportTooLarge", 413);
@@ -38,6 +40,8 @@ export async function exportData(user: TransactionUser, format: "json" | "csv") 
         tags,
         attachments,
         notifications,
+        debts,
+        debtPayments,
       ] = await Promise.all([
         tx.user.findUniqueOrThrow({
           where: { id: user.id },
@@ -82,6 +86,8 @@ export async function exportData(user: TransactionUser, format: "json" | "csv") 
           },
         }),
         tx.notification.findMany({ where, select: notificationSelect }),
+        tx.debt.findMany({ where }),
+        tx.debtPayment.findMany({ where }),
       ]);
       const data = {
         version: 1,
@@ -95,6 +101,8 @@ export async function exportData(user: TransactionUser, format: "json" | "csv") 
         tags,
         attachments,
         notifications,
+        debts,
+        debtPayments,
       };
       if (format === "json") return JSON.stringify(data, null, 2);
       const rows: string[][] = [
@@ -131,6 +139,8 @@ export async function exportData(user: TransactionUser, format: "json" | "csv") 
         tags,
         attachments,
         notifications,
+        debts,
+        debtPayments,
       }))
         for (const item of items)
           rows.push([
@@ -279,6 +289,8 @@ export async function deleteUser(userId: string, deviceId: string, raw: unknown)
           create: { pathname: row.pathname },
           update: {},
         });
+      await tx.debtPayment.deleteMany({ where: { userId } });
+      await tx.debt.deleteMany({ where: { userId } });
       await tx.transaction.deleteMany({ where: { userId } });
       await tx.budgetNotification.deleteMany({ where: { userId } });
       await tx.budget.updateMany({

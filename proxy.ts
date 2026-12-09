@@ -22,6 +22,7 @@ export const config = {
     "/categories/:path*",
     "/budgets/:path*",
     "/reports/:path*",
+    "/debts/:path*",
     "/settings/:path*",
     "/api/protected/:path*",
   ],

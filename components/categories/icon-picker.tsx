@@ -1,4 +1,5 @@
 "use client";
+import { ComboBox } from "@/components/ui/combo-box";
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { iconChoices, iconCollections } from "@/lib/categories/icon-options";
@@ -36,7 +37,7 @@ export function IconPicker({
       </summary>
       <label className="mt-4 block text-sm">
         {language === "my" ? "Icon အုပ်စု" : "Icon group"}
-        <select
+        <ComboBox
           aria-label={language === "my" ? "Icon အုပ်စု" : "Icon group"}
           value={collection}
           onChange={(event) => setCollection(event.target.value)}
@@ -49,7 +50,7 @@ export function IconPicker({
             </option>
           ))}
           <option value="emoji">{language === "my" ? "အရောင်စုံ Emoji" : "Color emoji"}</option>
-        </select>
+        </ComboBox>
       </label>
       <label className="relative mt-4 block">
         <Search size={15} className="absolute left-3 top-3.5 text-slate-400" aria-hidden="true" />

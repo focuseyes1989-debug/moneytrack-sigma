@@ -8,6 +8,7 @@ import { categoryTreeOrder } from "@/lib/categories/hierarchy";
 export async function getCategoryTotals(
   user: TransactionUser,
   params: Record<string, string | string[] | undefined> = {},
+  accountId?: string,
 ) {
   const allTime = params.preset === "all-time";
   const parsed = reportFilterSchema.safeParse(
@@ -44,6 +45,7 @@ export async function getCategoryTotals(
           by: ["categoryId", "type"],
           where: {
             userId: user.id,
+            accountId,
             currency,
             deletedAt: null,
             transferGroupId: null,

@@ -123,6 +123,7 @@ export async function accountAction(
     }
     if (!old.balance.isZero()) throw new TransactionError("accountHasBalance", 409);
     const referenced =
+      (await tx.debtPayment.count({ where: { userId, accountId: id } })) +
       (await tx.transaction.count({ where: { userId, accountId: id } })) +
       (await tx.recurringRule.count({ where: { userId, accountId: id } }));
     // JSON transfer destinations are also references, including historical templates.

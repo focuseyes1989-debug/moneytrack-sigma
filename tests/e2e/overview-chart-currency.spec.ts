@@ -1,4 +1,4 @@
-import { currencyFlag } from "@/lib/currency-display";
+import { currencyOptionLabel } from "@/lib/currency-display";
 import { test, expect } from "@playwright/test";
 import { formatInTimeZone } from "date-fns-tz";
 import { signUpAndSignIn } from "./helpers";
@@ -64,8 +64,10 @@ test("overview has one chart per type with independent active-currency selectors
     name: "Where your money went · Currency",
     exact: true,
   });
-  await expect(trendCurrency.locator("option")).toHaveText(["MMK", "THB"].map(currencyFlag));
-  await expect(expenseCurrency.locator("option")).toHaveText(["MMK", "THB"].map(currencyFlag));
+  await expect(trendCurrency.locator("option")).toHaveText(["MMK", "THB"].map(currencyOptionLabel));
+  await expect(expenseCurrency.locator("option")).toHaveText(
+    ["MMK", "THB"].map(currencyOptionLabel),
+  );
   await add("USD", "INCOME", "30.50");
   await add("USD", "EXPENSE", "10.25", previous.toISOString().slice(0, 10));
   await page.goto("/dashboard");
@@ -75,8 +77,12 @@ test("overview has one chart per type with independent active-currency selectors
   await expect(
     page.getByRole("heading", { name: "Where your money went", exact: true }),
   ).toHaveCount(1);
-  await expect(trendCurrency.locator("option")).toHaveText(["MMK", "THB", "USD"].map(currencyFlag));
-  await expect(expenseCurrency.locator("option")).toHaveText(["MMK", "THB"].map(currencyFlag));
+  await expect(trendCurrency.locator("option")).toHaveText(
+    ["MMK", "THB", "USD"].map(currencyOptionLabel),
+  );
+  await expect(expenseCurrency.locator("option")).toHaveText(
+    ["MMK", "THB"].map(currencyOptionLabel),
+  );
   await trendCurrency.selectOption("USD");
   await expect(
     trend.getByRole("img", { name: "Income vs expense · USD", exact: true }),
@@ -98,13 +104,22 @@ test("overview has one chart per type with independent active-currency selectors
   await add("USD", "EXPENSE", "5.25");
   await page.goto("/dashboard");
   await expect(expenseCurrency.locator("option")).toHaveText(
-    ["MMK", "THB", "USD"].map(currencyFlag),
+    ["MMK", "THB", "USD"].map(currencyOptionLabel),
   );
   await expenseCurrency.selectOption("USD");
   await expect(
     expense.getByRole("img", { name: "Where your money went · USD", exact: true }),
   ).toBeVisible();
   await expect(expense.getByRole("listitem").filter({ hasText: "Food" })).toContainText("5.25");
+  if (!info.project.name.includes("mobile")) {
+    await expense.locator(".recharts-pie-sector path").first().scrollIntoViewIfNeeded();
+    const sector = await expense.locator(".recharts-pie-sector path").first().boundingBox();
+    expect(sector).not.toBeNull();
+    await page.mouse.move(sector!.x + sector!.width * 0.9, sector!.y + sector!.height * 0.5);
+    await expect(expense.locator(".recharts-tooltip-wrapper")).toBeVisible();
+    await expense.screenshot({ path: info.outputPath("expense-tooltip-readable.png") });
+    await page.mouse.move(0, 0);
+  }
   if (info.project.name.includes("mobile")) await page.setViewportSize({ width: 320, height: 844 });
   await page
     .getByRole("region", { name: "Overview charts", exact: true })

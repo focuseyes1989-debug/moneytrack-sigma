@@ -1,7 +1,14 @@
 "use client";
-import { formatCurrencyMoney as formatMoney, currencyFlag } from "@/lib/currency-display";
+import { ComboBox } from "@/components/ui/combo-box";
+import {
+  formatCurrencyMoney as formatMoney,
+  currencyFlag,
+  currencyOptionLabel,
+} from "@/lib/currency-display";
 import { useAutoFilters } from "@/components/ui/use-auto-filters";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { DebtPaymentSummary } from "./debt-payment-summary";
+import type { DebtPaymentTotals } from "@/lib/queries/debt-payment-totals";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Download, Printer } from "lucide-react";
 import type { ReportData, Comparison } from "@/lib/reports/types";
@@ -41,10 +48,14 @@ function metricValue(report: ReportData, key: Metric) {
   return report.summary[key];
 }
 export function ReportsView({
+  debtPayments = [],
+  userId,
   reports,
   today,
   filterCurrency = "all",
 }: {
+  userId: string;
+  debtPayments?: DebtPaymentTotals;
   reports: ReportData[];
   today: string;
   filterCurrency?: string;
@@ -62,7 +73,7 @@ export function ReportsView({
   const [range, setRange] = useState({ from: base.range.from, to: base.range.to });
   const [downloading, setDownloading] = useState("");
   const [error, setError] = useState("");
-  const { formRef, pending, apply, onChange } = useAutoFilters("/reports");
+  const { formRef, pending, apply, onChange } = useAutoFilters("/reports", userId);
   const cards = [
     { key: "income", title: t.income },
     { key: "expense", title: t.expense },
@@ -86,7 +97,7 @@ export function ReportsView({
           <div className="no-print flex flex-wrap items-end gap-2">
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
               {language === "my" ? "Chart / Export ငွေကြေး" : "Chart / Export currency"}
-              <select
+              <ComboBox
                 aria-label={
                   language === "my" ? "Chart နှင့် Export ငွေကြေး" : "Chart and export currency"
                 }
@@ -100,10 +111,10 @@ export function ReportsView({
                     value={item.range.currency}
                     aria-label={item.range.currency}
                   >
-                    {currencyFlag(item.range.currency)}
+                    {currencyOptionLabel(item.range.currency)}
                   </option>
                 ))}
-              </select>
+              </ComboBox>
             </label>
             {(["csv", "xlsx", "pdf"] as const).map((format) => (
               <button
@@ -182,15 +193,18 @@ export function ReportsView({
         />
         <label className="block min-w-0 text-xs font-medium text-slate-600 dark:text-slate-400">
           {t.currency}
-          <select name="currency" defaultValue={filterCurrency} className={input}>
-            <option value="all">{["MMK", "THB", "USD"].map(currencyFlag).join(" + ")}</option>
-            <option value="both">{["MMK", "THB"].map(currencyFlag).join(" + ")}</option>
+          <ComboBox
+            name="currency"
+            defaultValue={filterCurrency === "both" ? "all" : filterCurrency}
+            className={input}
+          >
+            <option value="all">All</option>
             {["MMK", "THB", "USD"].map((value) => (
               <option key={value} value={value} aria-label={value}>
-                {currencyFlag(value)}
+                {currencyOptionLabel(value)}
               </option>
             ))}
-          </select>
+          </ComboBox>
         </label>
       </form>
       {error && (
@@ -198,11 +212,16 @@ export function ReportsView({
           {t[error as keyof typeof t] ?? t.exportFailed}
         </p>
       )}
+      <DebtPaymentSummary totals={debtPayments} />
       {visible.length === 0 ? (
         <p role="status" className={`${panelClass} p-5 text-sm text-slate-500 dark:text-slate-400`}>
-          {language === "my"
-            ? "ရွေးထားသောကာလနှင့် ငွေကြေးအတွက် မှတ်တမ်းမရှိပါ။"
-            : "No entries for this period and currency."}
+          {debtPayments.length > 0
+            ? language === "my"
+              ? "ရွေးထားသောကာလနှင့် ငွေကြေးအတွက် ဝင်ငွေ/ထွက်ငွေမှတ်တမ်း မရှိပါ။"
+              : "No income or expense entries for this period and currency."
+            : language === "my"
+              ? "ရွေးထားသောကာလနှင့် ငွေကြေးအတွက် မှတ်တမ်းမရှိပါ။"
+              : "No entries for this period and currency."}
         </p>
       ) : (
         <>

@@ -1,5 +1,6 @@
 "use client";
-import { currencyFlag } from "@/lib/currency-display";
+import { ComboBox } from "@/components/ui/combo-box";
+import { currencyOptionLabel } from "@/lib/currency-display";
 import type { Currency } from "@/lib/dashboard/types";
 import { useDashboardLanguage } from "./messages";
 
@@ -19,7 +20,7 @@ export function ChartCurrencySelect({
   return (
     <label className="block shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">
       {d("currency")}
-      <select
+      <ComboBox
         aria-label={`${title} · ${d("currency")}`}
         value={value}
         onChange={(event) => onChange(event.target.value as Currency)}
@@ -27,10 +28,10 @@ export function ChartCurrencySelect({
       >
         {currencies.map((currency) => (
           <option key={currency} value={currency} aria-label={currency}>
-            {currencyFlag(currency)}
+            {currencyOptionLabel(currency)}
           </option>
         ))}
-      </select>
+      </ComboBox>
     </label>
   );
 }

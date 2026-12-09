@@ -1,4 +1,5 @@
 "use client";
+import { ComboBox } from "@/components/ui/combo-box";
 import { useId } from "react";
 import { useLanguage } from "@/components/auth/language";
 import { categoryEmoji } from "@/components/transactions/ui";
@@ -53,7 +54,7 @@ export function TransactionCategoryPicker({
         <label htmlFor={`${id}-group`} className="block text-sm font-medium">
           {my ? "အမျိုးအစား / Group" : "Category / Group"}
         </label>
-        <select
+        <ComboBox
           id={`${id}-group`}
           aria-label={my ? "အမျိုးအစား" : "Category"}
           value={groupId}
@@ -80,14 +81,14 @@ export function TransactionCategoryPicker({
               {label(category)}
             </option>
           ))}
-        </select>
+        </ComboBox>
       </div>
       {children.length > 0 && (
         <div>
           <label htmlFor={`${id}-child`} className="block text-sm font-medium">
             {my ? "အုပ်စုခွဲ" : "Subcategory"}
           </label>
-          <select
+          <ComboBox
             id={`${id}-child`}
             value={selected?.parentId ? selected.id : groupId}
             onChange={(event) => onChange(event.target.value)}
@@ -102,7 +103,7 @@ export function TransactionCategoryPicker({
                 {label(category)}
               </option>
             ))}
-          </select>
+          </ComboBox>
         </div>
       )}
     </div>

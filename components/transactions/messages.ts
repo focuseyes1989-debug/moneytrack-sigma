@@ -2,6 +2,9 @@
 import { useLanguage } from "@/components/auth/language";
 const en = {
   transactions: "Transactions",
+  debtPayment: "Debt payment",
+  debtCollection: "Debt collection",
+  manageDebt: "View and reverse this payment in Debts",
   titleHint: "Every entry, one clear picture.",
   new: "New transaction",
   edit: "Transaction details",
@@ -110,6 +113,9 @@ const en = {
 };
 type Key = keyof typeof en;
 const my: Record<Key, string> = {
+  debtPayment: "အကြွေးပေးဆပ်ငွေ",
+  debtCollection: "အကြွေးပြန်ရငွေ",
+  manageDebt: "ဤမှတ်တမ်းကို အကြွေးစာရင်းတွင် ကြည့်ပြီး ပြန်ပယ်ဖျက်နိုင်သည်",
   transactions: "ငွေစာရင်းများ",
   titleHint: "ဝင်ငွေ၊ အသုံးစရိတ်များကို တစ်နေရာတည်းမှာ စီမံပါ။",
   new: "ငွေစာရင်းအသစ်",

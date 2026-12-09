@@ -1,8 +1,10 @@
 "use client";
+import { useTooltipTrigger } from "@/components/charts/use-tooltip-trigger";
+import { ChartInteraction, ChartTooltip as Tooltip } from "@/components/charts/chart-interaction";
 import { formatCurrencyMoney as formatMoney } from "@/lib/currency-display";
 import { useOverviewCurrency } from "./use-overview-currency";
 import { ChartCurrencySelect } from "./chart-currency-select";
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 import { Money } from "@/lib/dashboard/math";
 import type { Currency, ExpenseSlice } from "@/lib/dashboard/types";
 import { useDashboardLanguage } from "./messages";
@@ -18,6 +20,7 @@ export function ExpenseChart({
   preferredCurrency: Currency;
   userId: string;
 }) {
+  const trigger = useTooltipTrigger();
   const available = datasets.filter(({ data }) => data.some((row) => new Money(row.amount).gt(0)));
   const [selected, setSelected] = useOverviewCurrency(userId, "expense", preferredCurrency);
   const current = available.find((item) => item.currency === selected) ?? available[0];
@@ -49,7 +52,7 @@ export function ExpenseChart({
         <EmptyState title={d("noExpenses")} hint={d("noExpensesHint")} />
       ) : (
         <>
-          <div
+          <ChartInteraction
             className="relative mx-auto h-52 w-full min-w-0 max-w-xs"
             role="img"
             aria-label={`${d("breakdown")} · ${currency}`}
@@ -71,25 +74,30 @@ export function ExpenseChart({
                   ))}
                 </Pie>
                 <Tooltip
+                  trigger={trigger}
+                  isAnimationActive={false}
+                  wrapperStyle={{ zIndex: 50 }}
                   content={({ active, payload }) => {
                     const exact = payload?.[0]?.payload as (typeof chart)[number] | undefined;
                     return active && exact ? (
-                      <div className={`${panelClass} p-3 text-xs`}>
-                        <p className="mb-2 font-semibold">{exact.label}</p>
-                        {formatMoney(exact.amount, currency, language)}
+                      <div className="max-w-[min(16rem,80vw)] rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed text-slate-900 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                        <p className="mb-2 break-words font-medium">{exact.label}</p>
+                        <p className="font-semibold tabular-nums">
+                          {formatMoney(exact.amount, currency, language)}
+                        </p>
                       </div>
                     ) : null;
                   }}
                 />
               </PieChart>
             </ResponsiveContainer>
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+            <div className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center">
               <span className="text-xs text-slate-500 dark:text-slate-400">{d("total")}</span>
               <span className="mt-1 max-w-[52%] break-words text-center text-sm font-semibold">
                 <MoneyText value={total} currency={currency} />
               </span>
             </div>
-          </div>
+          </ChartInteraction>
           <ul className="mt-4 max-h-48 space-y-3 overflow-y-auto pr-1">
             {chart.map((row) => (
               <li key={row.id} className="flex items-start justify-between gap-3 text-xs">

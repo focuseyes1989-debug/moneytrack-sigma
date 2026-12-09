@@ -122,6 +122,12 @@ body {
   textarea {
     -webkit-tap-highlight-color: transparent;
   }
+  .moneytrack-chart[data-chart-input="pointer"] :focus {
+    outline: none !important;
+  }
+  .moneytrack-chart {
+    -webkit-tap-highlight-color: transparent;
+  }
   :focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 3px;
@@ -279,6 +285,26 @@ body {
 }
 
 @media (max-width: 639px) {
+  :root {
+    --mobile-nav-height: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+  html[data-mobile-keyboard-open],
+  html[data-transaction-keyboard-open] {
+    --mobile-nav-height: 0px;
+  }
+  html[data-mobile-keyboard-open] .mobile-bottom-nav,
+  html[data-transaction-keyboard-open] .mobile-bottom-nav {
+    display: none;
+  }
+  [data-transaction-form] {
+    padding-bottom: calc(10rem + var(--transaction-keyboard-inset, 0px) + var(--mobile-nav-height));
+  }
+  [data-transaction-actions] {
+    bottom: calc(var(--transaction-keyboard-inset, 0px) + var(--mobile-nav-height));
+  }
+  body:has([data-transaction-actions]) [data-quick-add] {
+    bottom: calc(8rem + env(safe-area-inset-bottom) + var(--transaction-keyboard-inset, 0px));
+  }
   .app-topbar nav[aria-label="MoneyTrack"] > a[aria-current="page"] {
     background: #d1fae5;
     color: #065f46;
@@ -286,5 +312,22 @@ body {
   .dark .app-topbar nav[aria-label="MoneyTrack"] > a[aria-current="page"] {
     background: #064e3b;
     color: #a7f3d0;
+  }
+}
+
+/* Tablet forms share the keyboard-aware action bar without a phone navigation offset. */
+@media (min-width: 640px) and (max-width: 1279px) {
+  :root {
+    --mobile-nav-height: 0px;
+  }
+  [data-transaction-form] {
+    padding-bottom: calc(10rem + var(--transaction-keyboard-inset, 0px));
+  }
+  [data-transaction-actions] {
+    bottom: var(--transaction-keyboard-inset, 0px);
+    padding-inline: max(1.5rem, calc((100vw - 48rem) / 2));
+  }
+  body:has([data-transaction-actions]) [data-quick-add] {
+    display: none;
   }
 }

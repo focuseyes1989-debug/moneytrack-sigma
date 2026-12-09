@@ -175,8 +175,10 @@ export function SettingsForm<T extends z.ZodTypeAny>({
   onSave,
   children,
   busy = false,
+  onCancel,
 }: {
   schema: T;
+  onCancel?: () => void;
   value: unknown;
   onSave: (value: z.output<T>) => Promise<unknown>;
   children: React.ReactNode;
@@ -213,9 +215,22 @@ export function SettingsForm<T extends z.ZodTypeAny>({
           ))}
         </ul>
       )}
-      <button disabled={busy} className={primaryButton}>
-        {busy ? t("Saving…", "သိမ်းနေသည်…") : t("Save", "သိမ်းရန်")}
-      </button>
+      <div
+        className={
+          onCancel
+            ? "flex items-center justify-end gap-3 border-t border-border pt-4 [&>button]:min-h-11 [&>button]:flex-1 sm:[&>button]:flex-none sm:[&>button]:min-w-24"
+            : undefined
+        }
+      >
+        {onCancel && (
+          <button type="button" disabled={busy} onClick={onCancel} className={settingsButton}>
+            {t("Cancel", "မလုပ်တော့ပါ")}
+          </button>
+        )}
+        <button disabled={busy} className={primaryButton}>
+          {busy ? t("Saving…", "သိမ်းနေသည်…") : t("Save", "သိမ်းရန်")}
+        </button>
+      </div>
     </form>
   );
 }

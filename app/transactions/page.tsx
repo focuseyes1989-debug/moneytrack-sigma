@@ -1,3 +1,4 @@
+import { restoreDateRange } from "@/lib/restore-date-range";
 import { transactionUser } from "@/lib/transactions/access";
 import { listTransactions, transactionOptions } from "@/lib/queries/transactions";
 import { TransactionError } from "@/lib/transactions/errors";
@@ -10,6 +11,7 @@ export default async function TransactionsPage({
 }) {
   const searchParams = await pendingSearchParams;
   const user = await transactionUser();
+  await restoreDateRange(user.id, "/transactions", searchParams);
   let result;
   try {
     result = await Promise.all([
@@ -24,6 +26,7 @@ export default async function TransactionsPage({
   const [data, options] = result;
   return (
     <TransactionList
+      userId={user.id}
       key={JSON.stringify(data.filters)}
       data={data}
       options={options}

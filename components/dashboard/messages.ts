@@ -22,11 +22,15 @@ const en = {
   breakdown: "Where your money went",
   thisMonth: "This month",
   recent: "Recent transactions",
+  debtPayment: "Debt payment",
+  debtCollection: "Debt collection",
   latestTen: "Your latest 10 entries",
   budgets: "Budget watch",
   closestLimit: "Budgets closest to their limit",
   quickActions: "Quick actions",
   addIncome: "Add income",
+  toPay: "To pay",
+  toReceive: "To receive",
   addExpense: "Add expense",
   transfer: "Transfer",
   quickAdd: "Add transaction",
@@ -83,6 +87,8 @@ const en = {
 };
 type Key = keyof typeof en;
 const my: Record<Key, string> = {
+  debtPayment: "အကြွေးပေးဆပ်ငွေ",
+  debtCollection: "အကြွေးပြန်ရငွေ",
   overview: "အနှစ်ချုပ်",
   greeting: "မင်္ဂလာပါ",
   subtitle: "နေ့စဉ်ငွေကြေးကို ရှင်းလင်းစွာ စီမံကြမယ်။",
@@ -108,6 +114,8 @@ const my: Record<Key, string> = {
   closestLimit: "သတ်မှတ်ပမာဏနှင့် အနီးဆုံးဘတ်ဂျက်များ",
   quickActions: "အမြန်လုပ်ဆောင်ရန်",
   addIncome: "ဝင်ငွေထည့်ရန်",
+  toPay: "ပေးရန်အကြွေး",
+  toReceive: "ရရန်အကြွေး",
   addExpense: "အသုံးစရိတ်ထည့်ရန်",
   transfer: "ငွေလွှဲရန်",
   quickAdd: "ငွေစာရင်းထည့်ရန်",

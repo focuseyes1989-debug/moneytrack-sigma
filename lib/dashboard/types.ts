@@ -8,6 +8,7 @@ export type CategoryLabel = {
 };
 export type DashboardContext = {
   userId: string;
+  accountId?: string;
   name: string;
   currency: Currency;
   language: Language;
@@ -38,6 +39,8 @@ export type RecentTransaction = {
   account: string;
   category: CategoryLabel;
   isTransfer: boolean;
+  debtId?: string;
+  debtKind?: "PAYABLE" | "RECEIVABLE";
 };
 export type BudgetProgress = CategoryLabel & {
   id: string;

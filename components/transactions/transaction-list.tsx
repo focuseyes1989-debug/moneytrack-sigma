@@ -1,7 +1,14 @@
 "use client";
-import { formatCurrencyMoney as formatMoney, currencyFlag } from "@/lib/currency-display";
+import { AccountTabs } from "@/components/dashboard/account-tabs";
+import { ComboBox } from "@/components/ui/combo-box";
+import {
+  formatCurrencyMoney as formatMoney,
+  currencyFlag,
+  currencyOptionLabel,
+} from "@/lib/currency-display";
 import Link from "next/link";
 import { useAutoFilters } from "@/components/ui/use-auto-filters";
+import { rememberDateRange } from "@/lib/date-range-memory";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { MobileDisclosure } from "@/components/ui/mobile-disclosure";
 import { useEffect, useRef, useState } from "react";
@@ -16,7 +23,7 @@ import {
   Trash2,
   Paperclip,
 } from "lucide-react";
-import type { TransactionRow } from "@/lib/transactions/types";
+import type { TransactionListRow as TransactionRow } from "@/lib/transactions/types";
 import type { TransactionFilters } from "@/lib/transactions/validation";
 import type { Currency } from "@/lib/dashboard/types";
 import type { TransactionOptions } from "@/lib/queries/transactions";
@@ -39,10 +46,12 @@ type ListData = {
   filters: TransactionFilters;
 };
 export function TransactionList({
+  userId,
   data,
   options,
   timeZone,
 }: {
+  userId: string;
   data: ListData;
   options: TransactionOptions;
   timeZone: string;
@@ -57,11 +66,18 @@ export function TransactionList({
   const activeFilterCount = Object.entries(data.filters).filter(
     ([key, value]) => !["page", "sort"].includes(key) && value !== undefined && value !== "",
   ).length;
+  const advancedFilterCount = [
+    data.filters.min,
+    data.filters.max,
+    data.filters.sort !== "date_desc" ? data.filters.sort : "",
+  ].filter((value) => value !== undefined && value !== "").length;
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(advancedFilterCount > 0);
+  const selectable = data.rows.filter((row) => !row.debtId);
   const allRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (allRef.current)
-      allRef.current.indeterminate = selected.size > 0 && selected.size < data.rows.length;
-  }, [selected, data.rows.length]);
+      allRef.current.indeterminate = selected.size > 0 && selected.size < selectable.length;
+  }, [selected, selectable.length]);
   const toggle = (id: string) =>
     setSelected((current) => {
       const result = new Set(current);
@@ -78,10 +94,23 @@ export function TransactionList({
   };
   const dateLabel = (row: TransactionRow) => display.date(row.date, timeZone);
   const amountLabel = (row: TransactionRow) =>
-    `${row.type === "INCOME" ? "+" : "−"}${formatMoney(row.amount, row.currency, language)}`;
+    `${row.type === "INCOME" ? "+" : "−"}\u00a0\u00a0${formatMoney(row.amount, row.currency, language)}`;
   const typeLabel = (row: TransactionRow) =>
-    t(row.kind === "TRANSFER" ? "transfer" : row.type === "INCOME" ? "income" : "expense");
-  const { formRef, pending: rangePending, apply, onChange } = useAutoFilters("/transactions");
+    row.kind === "DEBT_PAYMENT"
+      ? t("debtPayment")
+      : row.kind === "DEBT_COLLECTION"
+        ? t("debtCollection")
+        : t(row.kind === "TRANSFER" ? "transfer" : row.type === "INCOME" ? "income" : "expense");
+  const rowHref = (row: TransactionRow) =>
+    row.debtId
+      ? `/debts?type=${row.kind === "DEBT_PAYMENT" ? "PAYABLE" : "RECEIVABLE"}&status=ALL#debt-${row.debtId}`
+      : `/transactions/${row.id}`;
+  const {
+    formRef,
+    pending: rangePending,
+    apply,
+    onChange,
+  } = useAutoFilters("/transactions", userId);
   const [dateRange, setDateRange] = useState({
     from: data.filters.from ?? "",
     to: data.filters.to ?? "",
@@ -103,6 +132,11 @@ export function TransactionList({
           {t("new")}
         </Link>
       </div>
+      <AccountTabs
+        accounts={options.accounts}
+        selected={data.filters.account}
+        path="/transactions"
+      />
       <MobileDisclosure
         defaultOpen={activeFilterCount > 0}
         className={`${panelClass} px-4 pb-4 pt-1`}
@@ -127,6 +161,7 @@ export function TransactionList({
             apply();
           }}
         >
+          <input type="hidden" name="account" value={data.filters.account ?? ""} />
           <DateRangePicker
             from={dateRange.from}
             to={dateRange.to}
@@ -139,25 +174,31 @@ export function TransactionList({
           />
           <label className="block min-w-0 text-xs font-medium text-slate-600 dark:text-slate-400">
             {t("type")}
-            <select name="type" defaultValue={data.filters.type} className={filterInputClass}>
-              {["", "INCOME", "EXPENSE", "TRANSFER"].map((value) => (
-                <option key={value} value={value}>
-                  {t(
-                    value === ""
-                      ? "all"
-                      : value === "INCOME"
-                        ? "income"
-                        : value === "EXPENSE"
-                          ? "expense"
-                          : "transfer",
-                  )}
-                </option>
-              ))}
-            </select>
+            <ComboBox name="type" defaultValue={data.filters.type} className={filterInputClass}>
+              {["", "INCOME", "EXPENSE", "TRANSFER", "DEBT_PAYMENT", "DEBT_COLLECTION"].map(
+                (value) => (
+                  <option key={value} value={value}>
+                    {t(
+                      value === ""
+                        ? "all"
+                        : value === "INCOME"
+                          ? "income"
+                          : value === "EXPENSE"
+                            ? "expense"
+                            : value === "DEBT_PAYMENT"
+                              ? "debtPayment"
+                              : value === "DEBT_COLLECTION"
+                                ? "debtCollection"
+                                : "transfer",
+                    )}
+                  </option>
+                ),
+              )}
+            </ComboBox>
           </label>
           <label className="block min-w-0 text-xs font-medium text-slate-600 dark:text-slate-400">
             {t("currency")}
-            <select
+            <ComboBox
               name="currency"
               defaultValue={data.filters.currency}
               className={filterInputClass}
@@ -165,28 +206,17 @@ export function TransactionList({
               <option value="">{t("allCurrencies")}</option>
               {["MMK", "USD", "THB"].map((code) => (
                 <option key={code} value={code} aria-label={code}>
-                  {currencyFlag(code)}
+                  {currencyOptionLabel(code)}
                 </option>
               ))}
-            </select>
+            </ComboBox>
           </label>
           <CategoryFilter
             categories={options.categories}
             initialValue={data.filters.category}
             onChange={(category) => apply({ category })}
           />
-          <label className="block min-w-0 text-xs font-medium text-slate-600 dark:text-slate-400">
-            {t("account")}
-            <select name="account" defaultValue={data.filters.account} className={filterInputClass}>
-              <option value="">{t("all")}</option>
-              {options.accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name} · {currencyFlag(account.currency)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block min-w-0 text-xs font-medium text-slate-600 dark:text-slate-400">
+          <label className="block min-w-0 text-xs font-medium text-slate-600 dark:text-slate-400 lg:col-span-2">
             {t("search")}
             <input
               type="search"
@@ -196,39 +226,64 @@ export function TransactionList({
               className={filterInputClass}
             />
           </label>
-          {(["min", "max"] as const).map((name) => (
-            <label
-              key={name}
-              className="block min-w-0 text-xs font-medium text-slate-600 dark:text-slate-400"
-            >
-              {t(name)}
-              <input
-                name={name}
-                defaultValue={data.filters[name]}
-                inputMode="decimal"
-                className={filterInputClass}
-              />
-            </label>
-          ))}
-
-          <label className="block min-w-0 text-xs font-medium text-slate-600 dark:text-slate-400">
-            {t("sort")}
-            <select name="sort" defaultValue={data.filters.sort} className={filterInputClass}>
-              {(["date_desc", "date_asc", "amount_desc", "amount_asc"] as const).map((value) => (
-                <option key={value} value={value}>
-                  {t(value)}
-                </option>
-              ))}
-            </select>
-          </label>
           <div className="flex min-w-0 items-end gap-2">
             <Link
               href="/transactions"
+              prefetch={false}
+              onClick={() => rememberDateRange(userId, "/transactions", {})}
               className={`${buttonClass} inline-flex h-11 items-center justify-center rounded-lg`}
             >
               {t("clear")}
             </Link>
           </div>
+          <details
+            open={moreFiltersOpen}
+            className="col-span-full border-t border-slate-100 pt-2 dark:border-slate-800"
+          >
+            <summary
+              onClick={(event) => {
+                event.preventDefault();
+                setMoreFiltersOpen(!moreFiltersOpen);
+              }}
+              className="min-h-11 cursor-pointer py-2.5 text-sm font-medium marker:text-emerald-700"
+            >
+              {language === "my" ? "နောက်ထပ် စစ်ထုတ်ရန်" : "More filters"}
+              {advancedFilterCount > 0 && (
+                <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+                  {advancedFilterCount}
+                </span>
+              )}
+            </summary>
+            <div className="grid grid-cols-1 gap-3 pb-1 pt-2 sm:grid-cols-2 lg:grid-cols-4">
+              {(["min", "max"] as const).map((name) => (
+                <label
+                  key={name}
+                  className="block min-w-0 text-xs font-medium text-slate-600 dark:text-slate-400"
+                >
+                  {t(name)}
+                  <input
+                    name={name}
+                    defaultValue={data.filters[name]}
+                    inputMode="decimal"
+                    className={filterInputClass}
+                  />
+                </label>
+              ))}
+
+              <label className="block min-w-0 text-xs font-medium text-slate-600 dark:text-slate-400">
+                {t("sort")}
+                <ComboBox name="sort" defaultValue={data.filters.sort} className={filterInputClass}>
+                  {(["date_desc", "date_asc", "amount_desc", "amount_asc"] as const).map(
+                    (value) => (
+                      <option key={value} value={value}>
+                        {t(value)}
+                      </option>
+                    ),
+                  )}
+                </ComboBox>
+              </label>
+            </div>
+          </details>
         </form>
       </MobileDisclosure>
       <section
@@ -280,12 +335,12 @@ export function TransactionList({
             <input
               ref={allRef}
               type="checkbox"
-              disabled={busy || !data.rows.length}
+              disabled={busy || !selectable.length}
               aria-label={t("selectAll")}
-              checked={data.rows.length > 0 && selected.size === data.rows.length}
+              checked={selectable.length > 0 && selected.size === selectable.length}
               onChange={(event) =>
                 setSelected(
-                  event.target.checked ? new Set(data.rows.map((row) => row.id)) : new Set(),
+                  event.target.checked ? new Set(selectable.map((row) => row.id)) : new Set(),
                 )
               }
               className="h-4 w-4 accent-emerald-700"
@@ -348,7 +403,7 @@ export function TransactionList({
           <EmptyState title={t("noEntries")} hint={t("noEntriesHint")} />
         ) : (
           <>
-            <div className="hidden overflow-x-auto md:block">
+            <div className="hidden overflow-x-auto lg:block">
               <table className="w-full text-left text-sm">
                 <caption className="sr-only">{t("transactions")}</caption>
                 <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-slate-950 dark:text-slate-400">
@@ -374,7 +429,8 @@ export function TransactionList({
                         <input
                           type="checkbox"
                           checked={selected.has(row.id)}
-                          disabled={busy}
+                          disabled={busy || !!row.debtId}
+                          title={row.debtId ? t("manageDebt") : undefined}
                           onChange={() => toggle(row.id)}
                           aria-label={`${t("selectEntry")} ${dateLabel(row)} ${row.amount} ${row.currency}`}
                           className="h-4 w-4 accent-emerald-700"
@@ -384,10 +440,7 @@ export function TransactionList({
                         {dateLabel(row)}
                       </td>
                       <td className="p-4">
-                        <Link
-                          href={`/transactions/${row.id}`}
-                          className="flex items-center gap-2 font-medium"
-                        >
+                        <Link href={rowHref(row)} className="flex items-center gap-2 font-medium">
                           <span className="rounded-lg bg-slate-100 p-2 dark:bg-slate-800">
                             <CategoryIcon
                               icon={row.category.icon}
@@ -419,7 +472,7 @@ export function TransactionList({
                         )}
                       </td>
                       <td
-                        className={`whitespace-nowrap p-4 text-right text-sm font-semibold tabular-nums ${row.type === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : ""}`}
+                        className={`whitespace-nowrap p-4 text-right text-sm font-semibold tabular-nums ${row.type === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}
                       >
                         {amountLabel(row)}
                       </td>
@@ -428,7 +481,7 @@ export function TransactionList({
                 </tbody>
               </table>
             </div>
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800 lg:hidden">
               {data.rows.map((row) => {
                 const Icon =
                   row.kind === "TRANSFER"
@@ -441,12 +494,13 @@ export function TransactionList({
                     <input
                       type="checkbox"
                       checked={selected.has(row.id)}
-                      disabled={busy}
+                      disabled={busy || !!row.debtId}
+                      title={row.debtId ? t("manageDebt") : undefined}
                       onChange={() => toggle(row.id)}
                       aria-label={`${t("selectEntry")} ${dateLabel(row)} ${row.amount} ${row.currency}`}
                       className="mt-1 h-4 w-4 shrink-0 accent-emerald-700"
                     />
-                    <Link href={`/transactions/${row.id}`} className="min-w-0 flex-1">
+                    <Link href={rowHref(row)} className="min-w-0 flex-1">
                       <div className="flex justify-between gap-2">
                         <span className="flex items-center gap-2 text-sm font-medium">
                           <Icon size={16} />
@@ -457,13 +511,18 @@ export function TransactionList({
                           )}
                         </span>
                         <span
-                          className={`text-right text-sm font-semibold tabular-nums ${row.type === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : ""}`}
+                          className={`text-right text-sm font-semibold tabular-nums ${row.type === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}
                         >
                           {amountLabel(row)}
                         </span>
                       </div>
                       <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                         {row.accountName} · {dateLabel(row)}
+                        {row.debtId && (
+                          <span className="mt-1 block font-medium text-blue-700 dark:text-blue-300">
+                            {typeLabel(row)}
+                          </span>
+                        )}
                       </p>
                       {row.note && <p className="mt-2 truncate text-xs">{row.note}</p>}
                       {row.tags.length > 0 && (

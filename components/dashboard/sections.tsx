@@ -1,6 +1,6 @@
 import type { Currency, DashboardContext } from "@/lib/dashboard/types";
 import {
-  getDashboardBalances,
+  getDashboardAccounts,
   getDashboardBudgets,
   getDashboardExpenses,
   getDashboardRecent,
@@ -13,15 +13,16 @@ import { TrendChart } from "./trend-chart";
 import { ExpenseChart } from "./expense-chart";
 import { RecentTransactions } from "./recent-transactions";
 import { BudgetProgress } from "./budget-progress";
+import { DebtSummary } from "./debt-summary";
+import { getDebtTotals } from "@/lib/queries/debt-totals";
+
+export async function DebtSummarySection({ ctx }: { ctx: DashboardContext }) {
+  return <DebtSummary totals={await getDebtTotals(ctx.userId)} />;
+}
 
 export async function TopBarSection({ ctx }: { ctx: DashboardContext }) {
   return (
-    <TopBar
-      name={ctx.name}
-      balances={await getDashboardBalances(ctx)}
-      userId={ctx.userId}
-      preferredCurrency={ctx.currency}
-    />
+    <TopBar name={ctx.name} selected={!!ctx.accountId} accounts={await getDashboardAccounts(ctx)} />
   );
 }
 export async function SummarySection({

@@ -1,4 +1,5 @@
 "use client";
+import { ComboBox } from "@/components/ui/combo-box";
 import { useEffect, useRef, useState } from "react";
 import { useForm, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -119,7 +120,7 @@ export function CategoryForm({
             <label htmlFor="category-parent" className="text-sm font-medium">
               {t("parent")}
             </label>
-            <select
+            <ComboBox
               id="category-parent"
               className={fieldClass}
               {...register("parentId")}
@@ -139,7 +140,7 @@ export function CategoryForm({
                     {language === "my" ? row.nameMy : row.name}
                   </option>
                 ))}
-            </select>
+            </ComboBox>
             <p className="mt-2 text-xs leading-loose text-slate-500">{t("groupHint")}</p>
             {error("parentId")}
           </div>

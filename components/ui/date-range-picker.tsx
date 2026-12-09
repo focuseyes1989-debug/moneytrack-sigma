@@ -6,6 +6,7 @@ import type { DateRange } from "react-day-picker";
 import { useLanguage } from "@/components/auth/language";
 import { useDisplayPreferences } from "@/components/settings/display-preferences";
 import { Calendar } from "./calendar";
+import { ComboBox } from "./combo-box";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import {
   calendarDay,
@@ -57,6 +58,7 @@ export function DateRangePicker({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DateRange | undefined>();
   const [month, setMonth] = useState<Date | undefined>();
+  const [preset, setPreset] = useState<RangePreset | "custom" | "all-time">("custom");
   const today = formatInTimeZone(new Date(), timeZone, "yyyy-MM-dd");
   const title = my ? "ရက်အပိုင်းအခြား" : "Date range";
   const format = (value: string) =>
@@ -94,17 +96,16 @@ export function DateRangePicker({
         open={open}
         onOpenChange={(value) => {
           if (value) {
-            const trigger = triggerRef.current;
-            const header = document.querySelector("header.app-topbar");
-            if (trigger) {
-              const headerHeight = header?.getBoundingClientRect().height ?? 0;
-              const target =
-                trigger.getBoundingClientRect().top + window.scrollY - headerHeight - 12;
-              window.scrollTo({ top: Math.max(0, target), behavior: "instant" });
-            }
-
             setDraft(from || to ? { from: calendarDay(from), to: calendarDay(to) } : undefined);
             setMonth(calendarDay(from || to || today));
+            setPreset(
+              !from && !to && allowAllTime
+                ? "all-time"
+                : (presets.find(([key]) => {
+                    const range = presetDateRange(key, today, display.firstDayOfWeek);
+                    return range.from === from && range.to === to;
+                  })?.[0] ?? "custom"),
+            );
           }
           setOpen(value);
         }}
@@ -131,15 +132,63 @@ export function DateRangePicker({
         </PopoverTrigger>
         <PopoverContent
           align="start"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            triggerRef.current?.focus({ preventScroll: true });
+          }}
           aria-label={title}
           className="w-auto max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl p-0"
           style={{ maxHeight: "min(38rem,var(--radix-popover-content-available-height))" }}
+          onInteractOutside={(event) => {
+            if (event.target instanceof Element && event.target.closest("[data-combo-box-picker]"))
+              event.preventDefault();
+          }}
+          onEscapeKeyDown={(event) => {
+            const picker = document.querySelector<HTMLDialogElement>(
+              "[data-combo-box-picker][open]",
+            );
+            if (picker) {
+              event.preventDefault();
+              picker.close();
+            }
+          }}
         >
           <div className="flex flex-col sm:flex-row">
+            <div className="border-b border-slate-200 p-3 dark:border-slate-800 sm:hidden">
+              <ComboBox
+                aria-label={my ? "အမြန်ရွေးချယ်ရန်" : "Quick date ranges"}
+                value={preset}
+                onChange={(event) => {
+                  event.stopPropagation();
+                  const key = event.target.value as typeof preset;
+                  setPreset(key);
+                  if (key === "all-time") {
+                    onChange("", "");
+                    setDraft(undefined);
+                    setOpen(false);
+                  } else if (key !== "custom") {
+                    const range = presetDateRange(key, today, display.firstDayOfWeek);
+                    onChange(range.from, range.to);
+                    setOpen(false);
+                  }
+                }}
+                className="h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-card-foreground"
+              >
+                {presets.map(([key, en, mm]) => (
+                  <option key={key} value={key}>
+                    {my ? mm : en}
+                  </option>
+                ))}
+                {allowAllTime && (
+                  <option value="all-time">{my ? "အစမှ ယနေ့အထိ" : "All time"}</option>
+                )}
+                <option value="custom">{my ? "စိတ်ကြိုက် ရက်အပိုင်းအခြား" : "Custom range"}</option>
+              </ComboBox>
+            </div>
             <div
               role="group"
               aria-label={my ? "အမြန်ရွေးချယ်ရန်" : "Quick date ranges"}
-              className="grid grid-cols-3 gap-1 border-b border-slate-200 p-2 dark:border-slate-800 sm:flex sm:w-36 sm:flex-col sm:border-b-0 sm:border-r"
+              className="hidden gap-1 border-slate-200 p-2 dark:border-slate-800 sm:flex sm:w-36 sm:flex-col sm:border-r"
             >
               {presets.map(([key, en, mm]) => (
                 <button
@@ -147,8 +196,8 @@ export function DateRangePicker({
                   type="button"
                   onClick={() => {
                     const range = presetDateRange(key, today, display.firstDayOfWeek);
-                    setDraft({ from: calendarDay(range.from), to: calendarDay(range.to) });
-                    setMonth(calendarDay(range.from));
+                    onChange(range.from, range.to);
+                    setOpen(false);
                   }}
                   className="min-h-11 rounded-lg px-2 py-2 text-left text-xs text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 dark:text-slate-200 dark:hover:bg-emerald-950 dark:hover:text-emerald-200"
                 >
@@ -171,11 +220,20 @@ export function DateRangePicker({
             </div>
             <Calendar
               mode="range"
+              resetOnSelect
+              required
               timeZone="UTC"
               language={language}
               weekStartsOn={display.firstDayOfWeek}
               selected={draft}
-              onSelect={setDraft}
+              onSelect={(range) => {
+                setDraft(range);
+                setPreset("custom");
+                if (range?.from && range.to) {
+                  onChange(calendarDayValue(range.from), calendarDayValue(range.to));
+                  setOpen(false);
+                }
+              }}
               month={month}
               onMonthChange={setMonth}
               startMonth={calendarDay("1900-01-01")}
@@ -213,22 +271,6 @@ export function DateRangePicker({
                 className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm dark:border-slate-700"
               >
                 {my ? "မလုပ်တော့ပါ" : "Cancel"}
-              </button>
-              <button
-                type="button"
-                disabled={!draft?.from}
-                onClick={() => {
-                  if (draft?.from) {
-                    onChange(
-                      calendarDayValue(draft.from),
-                      calendarDayValue(draft.to ?? draft.from),
-                    );
-                    setOpen(false);
-                  }
-                }}
-                className="min-h-11 rounded-lg bg-emerald-800 px-4 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-40"
-              >
-                {my ? "ရွေးမည်" : "Apply range"}
               </button>
             </div>
           </div>

@@ -98,6 +98,8 @@ model User {
   authTokens          AuthToken[]
   attachments         Attachment[]
   budgetNotifications BudgetNotification[]
+  debts               Debt[]
+  debtPayments        DebtPayment[]
 }
 
 // NextAuth adapter requires Account for OAuth identities.
@@ -140,6 +142,7 @@ model VerificationToken {
 }
 
 model FinancialAccount {
+  debtPayments   DebtPayment[]
   isDefault      Boolean              @default(false)
   version        Int                  @default(1)
   id             String               @id @default(cuid())
@@ -159,6 +162,53 @@ model FinancialAccount {
   @@unique([userId, id, currency])
   @@unique([userId, name])
   @@index([userId, isArchived])
+}
+
+enum DebtType {
+  PAYABLE
+  RECEIVABLE
+}
+
+model Debt {
+  id         String        @id @default(cuid())
+  userId     String
+  type       DebtType
+  person     String        @db.VarChar(100)
+  currency   Currency
+  amount     Decimal       @db.Decimal(20, 2)
+  date       DateTime      @db.Date
+  dueDate    DateTime?     @db.Date
+  note       String        @default("") @db.VarChar(500)
+  requestKey String        @unique @db.Uuid
+  version    Int           @default(1)
+  deletedAt  DateTime?     @db.Timestamptz(3)
+  createdAt  DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime      @updatedAt @db.Timestamptz(3)
+  user       User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  payments   DebtPayment[]
+
+  @@unique([userId, id, currency])
+  @@index([userId, deletedAt, type, dueDate])
+}
+
+model DebtPayment {
+  id         String           @id @default(cuid())
+  userId     String
+  debtId     String
+  accountId  String
+  currency   Currency
+  amount     Decimal          @db.Decimal(20, 2)
+  date       DateTime         @db.Date
+  note       String           @default("") @db.VarChar(500)
+  requestKey String           @unique @db.Uuid
+  voidedAt   DateTime?        @db.Timestamptz(3)
+  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
+  user       User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  debt       Debt             @relation(fields: [userId, debtId, currency], references: [userId, id, currency], onDelete: Restrict, onUpdate: Restrict)
+  account    FinancialAccount @relation(fields: [userId, accountId, currency], references: [userId, id, currency], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId, debtId, voidedAt, date])
+  @@index([userId, accountId, currency])
 }
 
 model Category {
@@ -192,34 +242,34 @@ model Category {
 }
 
 model Transaction {
-  exchangeRateInverse Boolean @default(false)
-  exchangeRate    Decimal?         @db.Decimal(60, 30)
-  id              String           @id @default(cuid())
-  userId          String
-  accountId       String
-  categoryId      String
-  type            TransactionType
-  amount          Decimal          @db.Decimal(20, 2)
-  currency        Currency
-  date            DateTime         @db.Timestamptz(3)
-  note            String?          @db.Text
-  attachmentId    String?          @db.Uuid
-  attachment      Attachment?      @relation(fields: [userId, attachmentId], references: [userId, id], onDelete: Restrict, onUpdate: Restrict)
-  version         Int              @default(1)
-  attachmentUrl   String?          @db.Text
-  deletedAt       DateTime?        @db.Timestamptz(3)
-  tags            TransactionTag[]
-  requestKey      String?          @unique @db.Uuid // Client-generated idempotency key.
-  transferGroupId String?          @db.Uuid // Paired transfer entries; excluded from income/expense reports.
-  recurringRuleId String?
+  exchangeRateInverse Boolean          @default(false)
+  exchangeRate        Decimal?         @db.Decimal(60, 30)
+  id                  String           @id @default(cuid())
+  userId              String
+  accountId           String
+  categoryId          String
+  type                TransactionType
+  amount              Decimal          @db.Decimal(20, 2)
+  currency            Currency
+  date                DateTime         @db.Timestamptz(3)
+  note                String?          @db.Text
+  attachmentId        String?          @db.Uuid
+  attachment          Attachment?      @relation(fields: [userId, attachmentId], references: [userId, id], onDelete: Restrict, onUpdate: Restrict)
+  version             Int              @default(1)
+  attachmentUrl       String?          @db.Text
+  deletedAt           DateTime?        @db.Timestamptz(3)
+  tags                TransactionTag[]
+  requestKey          String?          @unique @db.Uuid // Client-generated idempotency key.
+  transferGroupId     String?          @db.Uuid // Paired transfer entries; excluded from income/expense reports.
+  recurringRuleId     String?
   // Scheduled instant, distinct from editable date; prevents duplicate runs.
-  scheduledFor    DateTime?        @db.Timestamptz(3)
-  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime         @updatedAt @db.Timestamptz(3)
-  user            User             @relation(fields: [userId], references: [id], onDelete: Restrict)
-  account         FinancialAccount @relation(fields: [userId, accountId, currency], references: [userId, id, currency], onDelete: Restrict, onUpdate: Restrict)
-  category        Category         @relation(fields: [userId, categoryId, type], references: [userId, id, type], onDelete: Restrict, onUpdate: Restrict)
-  recurringRule   RecurringRule?   @relation(fields: [userId, recurringRuleId], references: [userId, id], onDelete: Restrict, onUpdate: Restrict)
+  scheduledFor        DateTime?        @db.Timestamptz(3)
+  createdAt           DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime         @updatedAt @db.Timestamptz(3)
+  user                User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  account             FinancialAccount @relation(fields: [userId, accountId, currency], references: [userId, id, currency], onDelete: Restrict, onUpdate: Restrict)
+  category            Category         @relation(fields: [userId, categoryId, type], references: [userId, id, type], onDelete: Restrict, onUpdate: Restrict)
+  recurringRule       RecurringRule?   @relation(fields: [userId, recurringRuleId], references: [userId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([userId, id])
   @@unique([recurringRuleId, scheduledFor])

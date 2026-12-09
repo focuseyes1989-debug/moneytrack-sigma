@@ -1,6 +1,9 @@
 "use client";
-import { formatCurrencyMoney as formatMoney, currencyFlag } from "@/lib/currency-display";
-import { useState } from "react";
+import { ComboBox } from "@/components/ui/combo-box";
+import { formatCurrencyMoney as formatMoney, currencyOptionLabel } from "@/lib/currency-display";
+import { useState, useRef, useEffect, useId } from "react";
+import { X } from "lucide-react";
+import { AccountTypeIcon } from "@/components/accounts/account-type-icon";
 import { formatInTimeZone } from "date-fns-tz";
 import { accountSchema } from "@/lib/settings/validation";
 import { transactionSchema } from "@/lib/transactions/validation";
@@ -85,14 +88,19 @@ function AccountsManager({ accounts, reload }: { accounts: AccountRow[]; reload:
         {accounts.map((a) => (
           <article key={a.id} className={settingsPanel}>
             <div className="flex justify-between gap-3">
-              <h3 className="font-semibold">
-                {a.name}
-                {a.isDefault && (
-                  <span className="ml-2 rounded-full bg-emerald-100 px-2 py-1 text-xs text-emerald-900">
-                    {t("Default", "မူလ")}
-                  </span>
-                )}
-              </h3>
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="rounded-xl bg-emerald-50 p-2 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  <AccountTypeIcon type={a.type} />
+                </span>
+                <h3 className="min-w-0 break-words font-semibold">
+                  {a.name}
+                  {a.isDefault && (
+                    <span className="ml-2 rounded-full bg-emerald-100 px-2 py-1 text-xs text-emerald-900">
+                      {t("Default", "မူလ")}
+                    </span>
+                  )}
+                </h3>
+              </div>
               <span className="text-xs text-slate-500">{a.type}</span>
             </div>
             <p className="my-4 text-xl font-semibold">
@@ -175,6 +183,13 @@ function AccountForm({
 }) {
   const t = useSettingsText(),
     mutation = useSettingsMutation();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const node = dialog.current;
+    node?.showModal();
+    return () => node?.close();
+  }, []);
   const [v, setV] = useState({
     name: account?.name ?? "",
     type: account?.type ?? "CASH",
@@ -183,11 +198,33 @@ function AccountForm({
     version: account?.version,
   });
   return (
-    <section className={settingsPanel}>
-      <h3 className="mb-4 font-semibold">
-        {account ? t("Edit account", "ငွေစာရင်း ပြင်ရန်") : t("New account", "ငွေစာရင်းအသစ်")}
-      </h3>
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      onClose={() => {
+        if (!dialog.current?.open) onClose();
+      }}
+      onCancel={(event) => {
+        if (mutation.busy) event.preventDefault();
+      }}
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-2xl backdrop:bg-black/40 sm:p-6"
+    >
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h3 id={titleId} className="text-lg font-semibold">
+          {account ? t("Edit account", "ငွေစာရင်း ပြင်ရန်") : t("New account", "ငွေစာရင်းအသစ်")}
+        </h3>
+        <button
+          type="button"
+          disabled={mutation.busy}
+          onClick={onClose}
+          aria-label={t("Close", "ပိတ်ရန်")}
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent"
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
+      </div>
       <SettingsForm
+        onCancel={onClose}
         schema={accountSchema}
         value={v}
         busy={mutation.busy}
@@ -212,20 +249,36 @@ function AccountForm({
             />
           </SettingsField>
           <SettingsField label={t("Type", "အမျိုးအစား")}>
-            <select
-              value={v.type}
-              onChange={(e) => setV({ ...v, type: e.target.value as typeof v.type })}
-              className={settingsInput}
-            >
-              {["CASH", "BANK", "CARD", "WALLET"].map((type) => (
-                <option key={type}>{type}</option>
-              ))}
-            </select>
+            <div className="relative">
+              <AccountTypeIcon
+                type={v.type}
+                className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-emerald-700 dark:text-emerald-300"
+              />
+              <ComboBox
+                aria-label={t("Type", "အမျိုးအစား")}
+                value={v.type}
+                onChange={(e) => setV({ ...v, type: e.target.value as typeof v.type })}
+                className={`${settingsInput} pl-10`}
+              >
+                {(["CASH", "BANK", "CARD", "WALLET"] as const).map((type) => (
+                  <option key={type} value={type}>
+                    {
+                      {
+                        CASH: t("Cash", "ငွေသား"),
+                        BANK: t("Bank", "ဘဏ်"),
+                        CARD: t("Card", "ကတ်"),
+                        WALLET: t("Wallet", "ပိုက်ဆံအိတ်"),
+                      }[type]
+                    }
+                  </option>
+                ))}
+              </ComboBox>
+            </div>
           </SettingsField>
           <SettingsField
             label={t("Currency (fixed after creation)", "ငွေကြေး (ဖန်တီးပြီး ပြောင်းမရပါ)")}
           >
-            <select
+            <ComboBox
               disabled={!!account}
               value={v.currency}
               onChange={(e) => setV({ ...v, currency: e.target.value as typeof v.currency })}
@@ -233,10 +286,10 @@ function AccountForm({
             >
               {["MMK", "USD", "THB"].map((c) => (
                 <option key={c} value={c} aria-label={c}>
-                  {currencyFlag(c)}
+                  {currencyOptionLabel(c)}
                 </option>
               ))}
-            </select>
+            </ComboBox>
           </SettingsField>
           {!account && (
             <SettingsField
@@ -254,11 +307,8 @@ function AccountForm({
             </SettingsField>
           )}
         </div>
-        <button type="button" disabled={mutation.busy} onClick={onClose} className={settingsButton}>
-          {t("Cancel", "မလုပ်တော့ပါ")}
-        </button>
       </SettingsForm>
-    </section>
+    </dialog>
   );
 }
 function TransferForm({ accounts, onSaved }: { accounts: AccountRow[]; onSaved: () => void }) {
@@ -294,7 +344,7 @@ function TransferForm({ accounts, onSaved }: { accounts: AccountRow[]; onSaved: 
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <SettingsField label={t("From account", "မူလအကောင့်")}>
-            <select
+            <ComboBox
               className={settingsInput}
               value={v.accountId}
               onChange={(e) => {
@@ -309,13 +359,13 @@ function TransferForm({ accounts, onSaved }: { accounts: AccountRow[]; onSaved: 
             >
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name} · {currencyFlag(a.currency)}
+                  {a.name} · {currencyOptionLabel(a.currency)}
                 </option>
               ))}
-            </select>
+            </ComboBox>
           </SettingsField>
           <SettingsField label={t("To account (same currency)", "လက်ခံအကောင့် (ငွေကြေးတူရပါမည်)")}>
-            <select
+            <ComboBox
               className={settingsInput}
               value={v.toAccountId}
               onChange={(e) => setV({ ...v, toAccountId: e.target.value })}
@@ -328,7 +378,7 @@ function TransferForm({ accounts, onSaved }: { accounts: AccountRow[]; onSaved: 
                     {a.name}
                   </option>
                 ))}
-            </select>
+            </ComboBox>
           </SettingsField>
           <SettingsField label={t("Amount", "ပမာဏ")}>
             <input

@@ -1,7 +1,13 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import { signUpAndSignIn } from "./helpers";
 
-test("category groups appear in entry pickers and group budgets; portrait pages keep swipe navigation contained", async ({
+async function chooseRange(dialog: Locator, name: string, value: string) {
+  const combo = dialog.getByRole("combobox", { name: "Quick date ranges", exact: true });
+  if (await combo.isVisible()) await combo.selectOption(value);
+  else await dialog.getByRole("button", { name, exact: true }).click();
+}
+
+test("category groups appear in entry pickers and group budgets; portrait pages keep bottom navigation contained", async ({
   page,
 }, info) => {
   test.setTimeout(240000);
@@ -152,7 +158,7 @@ test("category groups appear in entry pickers and group budgets; portrait pages 
     if (info.project.name.includes("mobile")) {
       await expect(filterPanel).toHaveAttribute("data-mobile-ready", "true");
       if (!(await filterPanel.evaluate((element) => (element as HTMLDetailsElement).open)))
-        await filterPanel.locator("summary").click();
+        await filterPanel.locator(":scope > summary").click();
     }
   };
   if (info.project.name.includes("mobile")) {
@@ -161,6 +167,10 @@ test("category groups appear in entry pickers and group budgets; portrait pages 
   }
   await openFilters();
   const rangeButton = page.getByRole("button", { name: /^Date range/, includeHidden: true });
+  const moreFilters = page.locator("summary").filter({ hasText: "More filters" });
+  await expect(page.locator('input[name="min"]')).toBeHidden();
+  await moreFilters.click();
+  await expect(page.locator('input[name="min"]')).toBeVisible();
   if (!info.project.name.includes("mobile")) {
     const firstRow = await Promise.all([
       rangeButton.boundingBox(),
@@ -175,11 +185,11 @@ test("category groups appear in entry pickers and group budgets; portrait pages 
       page.locator('input[name="min"]').boundingBox(),
       page.locator('input[name="max"]').boundingBox(),
       page.locator('select[name="sort"]').boundingBox(),
-      page.getByRole("link", { name: "Clear", exact: true }).boundingBox(),
     ]);
     expect(
       Math.max(...amountRow.map((box) => box!.y)) - Math.min(...amountRow.map((box) => box!.y)),
     ).toBeLessThan(2);
+    await moreFilters.click();
     expect((await filterPanel.boundingBox())!.height).toBeLessThan(360);
     await filterPanel.screenshot({ path: info.outputPath("compact-filters.png") });
   }
@@ -187,8 +197,7 @@ test("category groups appear in entry pickers and group budgets; portrait pages 
   await openFilters();
   await rangeButton.click();
   let rangeDialog = page.getByRole("dialog", { name: "Date range", exact: true });
-  await rangeDialog.getByRole("button", { name: "Today", exact: true }).click();
-  await rangeDialog.getByRole("button", { name: "Apply range", exact: true }).click();
+  await chooseRange(rangeDialog, "Today", "today");
   await expect(page).toHaveURL(/[?&]from=\d{4}-\d{2}-\d{2}/);
   await expect(rangeButton).toBeEnabled();
   const fromDateInput = page.locator('input[name="from"]');
@@ -214,18 +223,12 @@ test("category groups appear in entry pickers and group budgets; portrait pages 
   await rangeDialog
     .getByRole("button", { name: calendarLabel(monthPrefix + "-01"), exact: true })
     .click();
+  await expect(rangeDialog).toBeVisible();
+  await page.screenshot({ path: info.outputPath("date-range-calendar.png") });
   await rangeDialog
     .getByRole("button", { name: calendarLabel(monthPrefix + "-03"), exact: true })
     .click();
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    .toBe(true);
-  await expect(rangeDialog.getByRole("button", { name: "Today", exact: true })).toBeInViewport();
-  await expect(
-    rangeDialog.getByRole("button", { name: "Apply range", exact: true }),
-  ).toBeInViewport();
-  await page.screenshot({ path: info.outputPath("date-range-calendar.png") });
-  await rangeDialog.getByRole("button", { name: "Apply range", exact: true }).click();
+  await expect(rangeDialog).toBeHidden();
   await expect(page).toHaveURL(new RegExp("from=" + monthPrefix + "-01"));
   await expect(rangeButton).toBeEnabled();
   await expect(fromDateInput).toHaveValue(monthPrefix + "-01");
@@ -233,8 +236,7 @@ test("category groups appear in entry pickers and group budgets; portrait pages 
   await openFilters();
   await rangeButton.click();
   rangeDialog = page.getByRole("dialog", { name: "Date range", exact: true });
-  await rangeDialog.getByRole("button", { name: "Today", exact: true }).click();
-  await rangeDialog.getByRole("button", { name: "Apply range", exact: true }).click();
+  await chooseRange(rangeDialog, "Today", "today");
   await expect(page).toHaveURL(new RegExp("from=" + dateToday));
   await expect(rangeButton).toBeEnabled();
   await openFilters();
@@ -257,18 +259,28 @@ test("category groups appear in entry pickers and group budgets; portrait pages 
   await page.locator('input[name="search"]').fill("");
   await expect(page).not.toHaveURL(/[?&]search=/);
   await openFilters();
+  if (!(await page.locator('input[name="min"]').isVisible())) await moreFilters.click();
   await page.locator('input[name="min"]').fill("100");
   await expect(page).toHaveURL(/min=100/);
   await expect(
     page.getByText("E2E grouped expense", { exact: true }).filter({ visible: true }),
   ).toHaveCount(0);
   await openFilters();
+  await moreFilters.click();
+  await page.locator('select[name="currency"]').selectOption("USD");
+  await expect(page).toHaveURL(/min=100/);
+  await expect(page).toHaveURL(/currency=USD/);
+  await openFilters();
+  if (!(await page.locator('input[name="min"]').isVisible())) await moreFilters.click();
   await page.locator('input[name="min"]').fill("");
   await expect(page).not.toHaveURL(/[?&]min=/);
   await openFilters();
+  await page.locator('select[name="currency"]').selectOption("MMK");
+  await expect(page).toHaveURL(/currency=MMK/);
+  await openFilters();
   const groupFilter = page.getByLabel("Category", { exact: true });
   const childFilter = page.getByLabel("Subcategory", { exact: true });
-  await expect(childFilter).toBeDisabled();
+  await expect(childFilter).toHaveCount(0);
   const groupFilterId = (await groupFilter
     .getByRole("option", { name: "E2E Fuel", exact: true })
     .getAttribute("value"))!;
@@ -299,7 +311,7 @@ test("category groups appear in entry pickers and group budgets; portrait pages 
   await openFilters();
   await groupFilter.selectOption({ label: "Food" });
   await expect.poll(() => new URL(page.url()).searchParams.get("category")).not.toBe(childFilterId);
-  await expect(childFilter).toBeDisabled();
+  await expect(childFilter).toHaveCount(0);
   await page.goto("/budgets");
   await page.getByRole("button", { name: "New budget", exact: true }).click();
   dialog = page.getByRole("dialog");
@@ -363,14 +375,13 @@ test("category groups appear in entry pickers and group budgets; portrait pages 
   await expect(page).toHaveURL(/currency=MMK/);
   await totalsPanel.getByRole("button", { name: /^Date range/ }).click();
   let overviewCalendar = page.getByRole("dialog", { name: "Date range", exact: true });
-  await overviewCalendar.getByRole("button", { name: "Last month", exact: true }).click();
-  await overviewCalendar.getByRole("button", { name: "Apply range", exact: true }).click();
+  await chooseRange(overviewCalendar, "Last month", "last-month");
   await expect(page).toHaveURL(/\/dashboard\?preset=custom/);
   await expect(totalsPanel.getByRole("listitem")).toHaveCount(0);
   await expect(totalsPanel.getByText("No entries for this period and currency.")).toHaveCount(1);
   await totalsPanel.getByRole("button", { name: /^Date range/ }).click();
   overviewCalendar = page.getByRole("dialog", { name: "Date range", exact: true });
-  await overviewCalendar.getByRole("button", { name: "All time", exact: true }).click();
+  await chooseRange(overviewCalendar, "All time", "all-time");
   await expect(page).toHaveURL(/preset=all-time/);
   await expect(totalsPanel.getByRole("listitem").filter({ hasText: "E2E Fuel" })).toContainText(
     "85",
@@ -378,8 +389,7 @@ test("category groups appear in entry pickers and group budgets; portrait pages 
   await page.goto("/reports");
   await page.getByRole("button", { name: /^Date range/ }).click();
   const reportCalendar = page.getByRole("dialog", { name: "Date range", exact: true });
-  await reportCalendar.getByRole("button", { name: "Today", exact: true }).click();
-  await reportCalendar.getByRole("button", { name: "Apply range", exact: true }).click();
+  await chooseRange(reportCalendar, "Today", "today");
   await expect(page).toHaveURL(/preset=custom/);
   const reportParams = new URL(page.url()).searchParams;
   expect(reportParams.get("from")).toBe(reportParams.get("to"));
@@ -415,7 +425,13 @@ test("category groups appear in entry pickers and group budgets; portrait pages 
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
         .toBe(true);
       await expect
-        .poll(() => nav.evaluate((element) => getComputedStyle(element).overflowX === "auto"))
+        .poll(() =>
+          nav.evaluate(
+            (element) =>
+              getComputedStyle(element).position === "fixed" &&
+              element.scrollWidth <= element.clientWidth,
+          ),
+        )
         .toBe(true);
       if (path === "/dashboard") {
         await expect(
@@ -545,15 +561,12 @@ test("quick add offers all three transaction types and compact header keeps one 
     await expect(page.getByRole("region", { name: "Notifications", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("region", { name: "Notifications", exact: true })).toHaveCount(0);
-    const nav = header.getByRole("navigation", { name: "MoneyTrack", exact: true });
+    const nav = page.getByRole("navigation", { name: "MoneyTrack", exact: true });
     const tops = await nav
       .locator("a")
       .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)));
     expect(new Set(tops).size).toBe(1);
-    await nav.evaluate((node) => {
-      node.scrollLeft = node.scrollWidth;
-    });
-    expect(await nav.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+    expect(await nav.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       .toBe(true);

@@ -1,4 +1,4 @@
-import { currencyFlag } from "@/lib/currency-display";
+import { currencyOptionLabel } from "@/lib/currency-display";
 import { test, expect } from "@playwright/test";
 import { signUpAndSignIn } from "./helpers";
 
@@ -17,7 +17,7 @@ test("new transaction prepares missing currency accounts and reuses them", async
       const account = page.getByLabel("Account", { exact: true });
       await expect(account).toBeEnabled();
       await expect(account.locator("option:checked")).toHaveText(
-        `${currency} Cash · ${currencyFlag(currency)}`,
+        `${currency} Cash · ${currencyOptionLabel(currency)}`,
       );
       await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
       const category = page.getByLabel("Category", { exact: true });

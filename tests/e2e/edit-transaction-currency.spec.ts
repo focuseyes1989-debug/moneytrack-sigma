@@ -1,4 +1,4 @@
-import { currencyFlag } from "@/lib/currency-display";
+import { currencyOptionLabel } from "@/lib/currency-display";
 import { test, expect } from "@playwright/test";
 import { signUpAndSignIn, addEntry } from "./helpers";
 
@@ -33,7 +33,7 @@ test("editing currency creates missing accounts and reverses the old balance", a
     await page.getByLabel("Currency", { exact: true }).selectOption(currency);
     const account = page.getByLabel("Account", { exact: true });
     await expect(account.locator("option:checked")).toHaveText(
-      `${currency} Cash · ${currencyFlag(currency)}`,
+      `${currency} Cash · ${currencyOptionLabel(currency)}`,
     );
     await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
     await page.getByRole("button", { name: "Save", exact: true }).click();

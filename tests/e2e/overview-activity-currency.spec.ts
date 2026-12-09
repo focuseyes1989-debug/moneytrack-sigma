@@ -1,4 +1,4 @@
-import { currencyFlag } from "@/lib/currency-display";
+import { currencyOptionLabel } from "@/lib/currency-display";
 import { test, expect } from "@playwright/test";
 import { formatInTimeZone } from "date-fns-tz";
 import { signUpAndSignIn } from "./helpers";
@@ -77,9 +77,11 @@ test("recent transactions and budget watch use one independently selectable curr
   );
   await expect(page.getByRole("heading", { name: "Budget watch", exact: true })).toHaveCount(1);
   await expect(recentCurrency.locator("option")).toHaveText(
-    ["MMK", "THB", "USD"].map(currencyFlag),
+    ["MMK", "THB", "USD"].map(currencyOptionLabel),
   );
-  await expect(budgetCurrency.locator("option")).toHaveText(["MMK", "THB"].map(currencyFlag));
+  await expect(budgetCurrency.locator("option")).toHaveText(
+    ["MMK", "THB"].map(currencyOptionLabel),
+  );
   await expect(recent.getByRole("listitem")).toHaveCount(10);
   await expect(recent.getByText("MMK entry 11", { exact: true })).toBeVisible();
   await expect(recent.getByText("MMK entry 0", { exact: true })).toHaveCount(0);
@@ -99,7 +101,7 @@ test("recent transactions and budget watch use one independently selectable curr
   await setBudget("USD", "50");
   await page.goto("/dashboard");
   await expect(budgetCurrency.locator("option")).toHaveText(
-    ["MMK", "THB", "USD"].map(currencyFlag),
+    ["MMK", "THB", "USD"].map(currencyOptionLabel),
   );
   await budgetCurrency.selectOption("USD");
   await expect(budget.getByRole("progressbar")).toHaveAttribute("value", "0");

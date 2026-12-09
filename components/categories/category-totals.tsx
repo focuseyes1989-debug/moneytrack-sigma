@@ -1,5 +1,6 @@
 "use client";
-import { formatCurrencyMoney as formatMoney, currencyFlag } from "@/lib/currency-display";
+import { ComboBox } from "@/components/ui/combo-box";
+import { formatCurrencyMoney as formatMoney, currencyOptionLabel } from "@/lib/currency-display";
 import { useAutoFilters } from "@/components/ui/use-auto-filters";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { useId, useState } from "react";
@@ -8,9 +9,13 @@ import { useLanguage } from "@/components/auth/language";
 import type { CategoryTotalsData } from "@/lib/queries/category-totals";
 
 export function CategoryTotals({
+  userId,
   datasets,
   filterCurrency = "all",
+  accountId,
 }: {
+  userId: string;
+  accountId?: string;
   datasets: CategoryTotalsData[];
   filterCurrency?: string;
 }) {
@@ -34,7 +39,7 @@ export function CategoryTotals({
   const { language } = useLanguage();
   const my = language === "my";
   const [preset, setPreset] = useState(data.preset);
-  const { formRef, pending: rangePending, apply, onChange } = useAutoFilters("/dashboard");
+  const { formRef, pending: rangePending, apply, onChange } = useAutoFilters("/dashboard", userId);
   const [range, setRange] = useState({
     from: data.from,
     to: data.preset === "all-time" ? "" : data.to,
@@ -59,6 +64,7 @@ export function CategoryTotals({
         }}
         className="grid min-w-0 items-end gap-3 sm:grid-cols-2 lg:grid-cols-3"
       >
+        {accountId && <input type="hidden" name="account" value={accountId} />}
         <input type="hidden" hidden name="preset" value={preset} />
         <DateRangePicker
           from={range.from}
@@ -76,15 +82,18 @@ export function CategoryTotals({
         />
         <label className="block min-w-0 text-xs font-medium text-slate-600 dark:text-slate-400">
           {my ? "ငွေကြေး" : "Currency"}
-          <select name="currency" defaultValue={filterCurrency} className={control}>
-            <option value="all">{["MMK", "THB", "USD"].map(currencyFlag).join(" + ")}</option>
-            <option value="both">{["MMK", "THB"].map(currencyFlag).join(" + ")}</option>
+          <ComboBox
+            name="currency"
+            defaultValue={filterCurrency === "both" ? "all" : filterCurrency}
+            className={control}
+          >
+            <option value="all">All</option>
             {["MMK", "USD", "THB"].map((currency) => (
               <option key={currency} value={currency} aria-label={currency}>
-                {currencyFlag(currency)}
+                {currencyOptionLabel(currency)}
               </option>
             ))}
-          </select>
+          </ComboBox>
         </label>
       </form>
       {data.invalidRange && (

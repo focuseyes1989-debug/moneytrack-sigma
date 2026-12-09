@@ -1,5 +1,6 @@
 "use client";
-import { currencyFlag } from "@/lib/currency-display";
+import { ComboBox } from "@/components/ui/combo-box";
+import { currencyOptionLabel } from "@/lib/currency-display";
 import { useEffect, useRef, useState } from "react";
 import { useForm, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -124,7 +125,7 @@ export function BudgetForm({
             <label htmlFor="budget-category" className="text-sm font-medium">
               {t("scope")}
             </label>
-            <select
+            <ComboBox
               id="budget-category"
               disabled={!!budget}
               value={categoryId ?? ""}
@@ -145,7 +146,7 @@ export function BudgetForm({
                   {language === "my" ? c.nameMy : c.name}
                 </option>
               ))}
-            </select>
+            </ComboBox>
             {error("categoryId")}
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -169,7 +170,7 @@ export function BudgetForm({
               <label htmlFor="budget-currency" className="text-sm font-medium">
                 {t("currency")}
               </label>
-              <select
+              <ComboBox
                 id="budget-currency"
                 disabled={!!budget}
                 value={selectedCurrency}
@@ -178,10 +179,10 @@ export function BudgetForm({
               >
                 {["MMK", "USD", "THB"].map((value) => (
                   <option key={value} value={value} aria-label={value}>
-                    {currencyFlag(value)}
+                    {currencyOptionLabel(value)}
                   </option>
                 ))}
-              </select>
+              </ComboBox>
             </div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -189,7 +190,7 @@ export function BudgetForm({
               <label htmlFor="budget-period" className="text-sm font-medium">
                 {t("period")}
               </label>
-              <select
+              <ComboBox
                 id="budget-period"
                 disabled={!!budget || !categoryId}
                 value={period}
@@ -203,7 +204,7 @@ export function BudgetForm({
                     {t(value)}
                   </option>
                 ))}
-              </select>
+              </ComboBox>
               {error("period")}
             </div>
             <div>

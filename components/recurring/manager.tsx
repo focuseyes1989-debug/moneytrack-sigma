@@ -1,5 +1,6 @@
 "use client";
-import { formatCurrencyMoney as formatMoney, currencyFlag } from "@/lib/currency-display";
+import { ComboBox } from "@/components/ui/combo-box";
+import { formatCurrencyMoney as formatMoney, currencyOptionLabel } from "@/lib/currency-display";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -311,10 +312,10 @@ function RuleForm({
           "type",
           "Type",
           "အမျိုးအစား",
-          <select {...register("type")} className={control}>
+          <ComboBox {...register("type")} className={control}>
             <option value="EXPENSE">{my ? "အသုံးစရိတ်" : "Expense"}</option>
             <option value="INCOME">{my ? "ဝင်ငွေ" : "Income"}</option>
-          </select>,
+          </ComboBox>,
         )}
         {field(
           "amount",
@@ -326,19 +327,19 @@ function RuleForm({
           "currency",
           "Currency",
           "ငွေကြေး",
-          <select {...register("currency")} className={control}>
+          <ComboBox {...register("currency")} className={control}>
             {["MMK", "USD", "THB"].map((c) => (
               <option key={c} value={c} aria-label={c}>
-                {currencyFlag(c)}
+                {currencyOptionLabel(c)}
               </option>
             ))}
-          </select>,
+          </ComboBox>,
         )}
         {field(
           "accountId",
           "Account",
           "ငွေစာရင်း",
-          <select {...register("accountId")} className={control}>
+          <ComboBox {...register("accountId")} className={control}>
             <option value="">{my ? "ရွေးပါ" : "Choose"}</option>
             {options.accounts
               .filter((a) => a.currency === selectedCurrency)
@@ -347,13 +348,13 @@ function RuleForm({
                   {a.name}
                 </option>
               ))}
-          </select>,
+          </ComboBox>,
         )}
         {field(
           "categoryId",
           "Category",
           "အမျိုးအစား",
-          <select {...register("categoryId")} className={control}>
+          <ComboBox {...register("categoryId")} className={control}>
             <option value="">{my ? "ရွေးပါ" : "Choose"}</option>
             {options.categories
               .filter((c) => c.type === type)
@@ -362,19 +363,19 @@ function RuleForm({
                   {my ? c.nameMy : c.name}
                 </option>
               ))}
-          </select>,
+          </ComboBox>,
         )}
         {field(
           "frequency",
           "Frequency",
           "အကြိမ်နှုန်း",
-          <select {...register("frequency")} className={control}>
+          <ComboBox {...register("frequency")} className={control}>
             {["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].map((f) => (
               <option key={f} value={f}>
                 {frequencyLabel(f, my)}
               </option>
             ))}
-          </select>,
+          </ComboBox>,
         )}
         {field(
           "interval",

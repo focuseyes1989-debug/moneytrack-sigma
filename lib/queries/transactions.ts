@@ -13,6 +13,14 @@ import type { TransactionRow, TransactionDetail } from "@/lib/transactions/types
 import { TransactionError } from "@/lib/transactions/errors";
 import { buildCsv } from "@/lib/transactions/pure";
 import { categoryPath, categoryParentSelect } from "@/lib/categories/hierarchy";
+import {
+  debtPaymentWhere,
+  isDebtType,
+  ledgerRefs,
+  mapDebtPayment,
+  paymentInclude,
+} from "@/lib/transactions/ledger";
+import type { TransactionListRow } from "@/lib/transactions/types";
 
 const include = {
   account: { select: { name: true } },
@@ -53,6 +61,7 @@ export function transactionWhere(
   user: TransactionUser,
   filters: TransactionFilters,
 ): Prisma.TransactionWhereInput {
+  if (isDebtType(filters.type)) return { userId: user.id, id: { in: [] } };
   let end: Date | undefined;
   if (filters.to) {
     const next = new Date(`${filters.to}T12:00:00Z`);
@@ -64,7 +73,7 @@ export function transactionWhere(
     deletedAt: null,
     ...(filters.type === "TRANSFER"
       ? { transferGroupId: { not: null } }
-      : filters.type
+      : filters.type === "INCOME" || filters.type === "EXPENSE"
         ? { transferGroupId: null, type: filters.type }
         : {}),
     ...(filters.account ? { accountId: filters.account } : {}),
@@ -100,17 +109,36 @@ export async function listTransactions(user: TransactionUser, input: unknown) {
     where = transactionWhere(user, filters);
   return prisma.$transaction(
     async (tx) => {
-      const total = await tx.transaction.count({ where });
+      const paymentWhere = debtPaymentWhere(user, filters);
+      const [regularCount, paymentCount] = await Promise.all([
+        tx.transaction.count({ where }),
+        tx.debtPayment.count({ where: paymentWhere }),
+      ]);
+      const total = regularCount + paymentCount;
       const pages = Math.max(1, Math.ceil(total / 20)),
         page = Math.min(pages, filters.page);
-      const [field, direction] = filters.sort.split("_") as ["date" | "amount", "asc" | "desc"];
-      const rows = await tx.transaction.findMany({
-        where,
-        include,
-        take: 20,
-        skip: (page - 1) * 20,
-        orderBy: [{ [field]: direction }, { id: "desc" }],
-      });
+      const refs = await ledgerRefs(tx, user, filters, page);
+      const [regular, payments] = await Promise.all([
+        tx.transaction.findMany({
+          where: {
+            userId: user.id,
+            id: { in: refs.filter((r) => r.source === "transaction").map((r) => r.id) },
+          },
+          include,
+        }),
+        tx.debtPayment.findMany({
+          where: {
+            userId: user.id,
+            id: { in: refs.filter((r) => r.source === "debt").map((r) => r.id) },
+          },
+          include: paymentInclude,
+        }),
+      ]);
+      const mapped = new Map<string, TransactionListRow>([
+        ...regular.map((row) => [`transaction:${row.id}`, mapRow(row, user.timeZone)] as const),
+        ...payments.map((row) => [`debt:${row.id}`, mapDebtPayment(row, user.timeZone)] as const),
+      ]);
+      const rows = refs.map((ref) => mapped.get(`${ref.source}:${ref.id}`)!);
       const grouped = await tx.transaction.groupBy({
         by: ["currency", "type"],
         where: { AND: [where, { transferGroupId: null }] },
@@ -135,7 +163,7 @@ export async function listTransactions(user: TransactionUser, input: unknown) {
       });
       return {
         totals,
-        rows: rows.map((row) => mapRow(row, user.timeZone)),
+        rows,
         total,
         pages,
         page,
@@ -181,7 +209,7 @@ export async function transactionOptions(user: TransactionUser, includeArchived 
   const [accounts, categories, tags] = await Promise.all([
     prisma.financialAccount.findMany({
       where: { userId: user.id, ...(includeArchived ? {} : { isArchived: false }) },
-      select: { id: true, name: true, currency: true },
+      select: { id: true, name: true, currency: true, type: true },
       orderBy: [{ isDefault: "desc" }, { name: "asc" }],
     }),
     prisma.category.findMany({

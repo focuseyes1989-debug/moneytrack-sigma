@@ -49,7 +49,6 @@ test("overview remembers each card currency across reloads and navigation", asyn
   }
   await page.goto("/dashboard");
   const choices = [
-    ["Current balance", "THB"],
     ["Income vs expense", "USD"],
     ["Where your money went", "THB"],
     ["Recent transactions", "USD"],
@@ -81,16 +80,13 @@ test("overview remembers each card currency across reloads and navigation", asyn
   }
   // Another user's keys cannot override this user's selections. Invalid values fall back safely.
   await page.evaluate(() => {
-    localStorage.setItem("moneytrack:overview-currency:other-user:balance", "USD");
+    localStorage.setItem("moneytrack:overview-currency:other-user:expense", "USD");
     const key = Object.keys(localStorage).find(
       (k) => k.startsWith("moneytrack:overview-currency:") && k.endsWith(":expense"),
     )!;
     localStorage.setItem(key, "INVALID");
   });
   await page.reload();
-  await expect(
-    page.getByRole("combobox", { name: "Current balance · Currency", exact: true }),
-  ).toHaveValue("THB");
   await expect(
     page.getByRole("combobox", { name: "Where your money went · Currency", exact: true }),
   ).toHaveValue("MMK");

@@ -1,5 +1,6 @@
 "use client";
-import { currencyFlag } from "@/lib/currency-display";
+import { ComboBox } from "@/components/ui/combo-box";
+import { currencyFlag, currencyOptionLabel } from "@/lib/currency-display";
 import Link from "next/link";
 import { MobileDisclosure } from "@/components/ui/mobile-disclosure";
 import { useEffect, useState } from "react";
@@ -18,6 +19,8 @@ import { TransferRate } from "./transfer-rate";
 import { panelClass } from "@/components/dashboard/ui";
 import { useTransactionLanguage } from "./messages";
 import { FieldErrorText, inputClass, buttonClass } from "./ui";
+import { cn } from "@/lib/utils";
+import { useTransactionKeyboard } from "./use-transaction-keyboard";
 import { TagInput } from "./tag-input";
 import { AttachmentInput } from "./attachment-input";
 import { DeleteDialog } from "./delete-dialog";
@@ -41,6 +44,7 @@ export function TransactionForm({
   initialKind?: TransactionInput["kind"];
   saved?: boolean;
 }) {
+  useTransactionKeyboard();
   const { t, language } = useTransactionLanguage();
   const router = useRouter();
   const [uploadBusy, setUploadBusy] = useState(false),
@@ -161,7 +165,7 @@ export function TransactionForm({
     if (value === "TRANSFER") setValue("toAccountId", targets[0]?.id ?? "");
   };
   return (
-    <div className="mx-auto max-w-3xl">
+    <div data-transaction-form className="mx-auto max-w-3xl pb-40 xl:pb-0">
       <Link
         href="/transactions"
         className="mb-6 inline-flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"
@@ -286,7 +290,7 @@ export function TransactionForm({
               <label htmlFor="currency" className="text-sm font-medium">
                 {t("currency")}
               </label>
-              <select
+              <ComboBox
                 id="currency"
                 className={inputClass}
                 {...register("currency", {
@@ -307,10 +311,10 @@ export function TransactionForm({
               >
                 {["MMK", "USD", "THB"].map((code) => (
                   <option key={code} value={code} aria-label={code}>
-                    {currencyFlag(code)}
+                    {currencyOptionLabel(code)}
                   </option>
                 ))}
-              </select>
+              </ComboBox>
             </div>
           </div>
           {kind === "TRANSFER" && (
@@ -323,7 +327,7 @@ export function TransactionForm({
               <label htmlFor="accountId" className="block text-sm font-medium">
                 {t("account")}
               </label>
-              <select
+              <ComboBox
                 id="accountId"
                 value={accountId}
                 className={inputClass}
@@ -346,10 +350,10 @@ export function TransactionForm({
                 )}
                 {accounts.map((account) => (
                   <option key={account.id} value={account.id}>
-                    {account.name} · {currencyFlag(account.currency)}
+                    {account.name} · {currencyOptionLabel(account.currency)}
                   </option>
                 ))}
-              </select>
+              </ComboBox>
               <FieldErrorText error={errors.accountId} id="accountId-error" />
               {!accounts.length && !creatingAccount && (
                 <p className="mt-2 text-xs leading-loose text-amber-700 dark:text-amber-400">
@@ -366,7 +370,7 @@ export function TransactionForm({
                 <label htmlFor="toAccountId" className="block text-sm font-medium">
                   {t("toAccount")}
                 </label>
-                <select
+                <ComboBox
                   id="toAccountId"
                   value={watch("toAccountId") ?? ""}
                   className={inputClass}
@@ -376,10 +380,10 @@ export function TransactionForm({
                   <option value="">{t("toAccount")}</option>
                   {targets.map((account) => (
                     <option key={account.id} value={account.id}>
-                      {account.name} · {currencyFlag(account.currency)}
+                      {account.name} · {currencyOptionLabel(account.currency)}
                     </option>
                   ))}
-                </select>
+                </ComboBox>
                 <FieldErrorText error={errors.toAccountId} id="toAccountId-error" />
               </div>
             ) : (
@@ -490,13 +494,13 @@ export function TransactionForm({
                 </p>
                 <label htmlFor="frequency" className="mt-4 block text-sm">
                   {t("frequency")}
-                  <select id="frequency" className={inputClass} {...register("frequency")}>
+                  <ComboBox id="frequency" className={inputClass} {...register("frequency")}>
                     {(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"] as const).map((frequency) => (
                       <option key={frequency} value={frequency}>
                         {t(frequency)}
                       </option>
                     ))}
-                  </select>
+                  </ComboBox>
                 </label>
               </>
             )}
@@ -523,21 +527,35 @@ export function TransactionForm({
               )}
             </p>
           )}
-          <div className="grid grid-cols-2 gap-3 border-t border-slate-200 pt-5 dark:border-slate-800 sm:flex sm:flex-row">
+          <div
+            data-transaction-actions
+            className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-[1fr_1.5fr_1fr] gap-2 border-t border-slate-200 bg-white px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_18px_rgba(0,0,0,0.06)] dark:border-slate-800 dark:bg-slate-900 xl:static xl:z-auto xl:flex xl:gap-3 xl:bg-transparent xl:px-0 xl:pb-0 xl:pt-5 xl:shadow-none xl:dark:bg-transparent"
+          >
             <button
               type="submit"
               value="save"
               disabled={disabled}
-              className="rounded-xl bg-emerald-800 px-6 py-3 font-semibold text-white disabled:opacity-50"
+              className="min-h-11 min-w-0 rounded-xl bg-emerald-800 px-2 py-2 text-sm font-semibold leading-relaxed text-white disabled:opacity-50 sm:px-6 sm:py-3 sm:text-base"
             >
               {t(isSubmitting ? "saving" : "save")}
             </button>
-            <button type="submit" value="another" disabled={disabled} className={buttonClass}>
+            <button
+              type="submit"
+              value="another"
+              disabled={disabled}
+              className={cn(
+                buttonClass,
+                "min-h-11 min-w-0 px-2 py-2 leading-relaxed sm:px-4 sm:py-2.5",
+              )}
+            >
               {t("saveAnother")}
             </button>
             <Link
               href="/transactions"
-              className={`${buttonClass} col-span-2 text-center sm:col-auto`}
+              className={cn(
+                buttonClass,
+                "flex min-h-11 min-w-0 items-center justify-center px-2 py-2 text-center leading-relaxed sm:px-4 sm:py-2.5",
+              )}
             >
               {t("cancel")}
             </Link>

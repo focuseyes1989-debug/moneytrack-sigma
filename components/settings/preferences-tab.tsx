@@ -1,5 +1,6 @@
 "use client";
-import { currencyFlag } from "@/lib/currency-display";
+import { ComboBox } from "@/components/ui/combo-box";
+import { currencyOptionLabel } from "@/lib/currency-display";
 import { useState } from "react";
 import { preferencesSchema } from "@/lib/settings/validation";
 import type { ProfileData } from "./profile-tab";
@@ -37,7 +38,7 @@ function PreferencesForm({ initial }: { initial: ProfileData }) {
   });
   const select = (key: keyof typeof value, label: string, options: [string, string][]) => (
     <SettingsField label={label}>
-      <select
+      <ComboBox
         value={value[key]}
         onChange={(e) =>
           setValue({
@@ -52,7 +53,7 @@ function PreferencesForm({ initial }: { initial: ProfileData }) {
             {l}
           </option>
         ))}
-      </select>
+      </ComboBox>
     </SettingsField>
   );
   const days =
@@ -75,9 +76,9 @@ function PreferencesForm({ initial }: { initial: ProfileData }) {
       >
         <div className="grid gap-5 sm:grid-cols-2">
           {select("currency", t("Display currency", "ပြသမည့် ငွေကြေး"), [
-            ["MMK", currencyFlag("MMK")],
-            ["USD", currencyFlag("USD")],
-            ["THB", currencyFlag("THB")],
+            ["MMK", currencyOptionLabel("MMK")],
+            ["USD", currencyOptionLabel("USD")],
+            ["THB", currencyOptionLabel("THB")],
           ])}
           {select("language", t("Language", "ဘာသာစကား"), [
             ["my", "မြန်မာ"],

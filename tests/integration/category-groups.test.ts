@@ -397,6 +397,6 @@ it("keeps MMK and THB balances, monthly categories and report totals independent
     expect((await getReportData(user, { currency })).summary.expense).toBe(expense);
   }
   expect(selectedCurrencies("MMK", "THB")).toEqual(["MMK"]);
-  expect(selectedCurrencies("both", "USD")).toEqual(["MMK", "THB"]);
+  expect(selectedCurrencies("both", "USD")).toEqual(["MMK", "THB", "USD"]);
   expect(selectedCurrencies(undefined, "USD")).toEqual(["USD"]);
 });

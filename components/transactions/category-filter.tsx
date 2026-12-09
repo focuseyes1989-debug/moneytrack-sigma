@@ -1,4 +1,5 @@
 "use client";
+import { ComboBox } from "@/components/ui/combo-box";
 import { useId, useState } from "react";
 import type { TransactionOptions } from "@/lib/queries/transactions";
 import { useTransactionLanguage } from "./messages";
@@ -35,7 +36,7 @@ export function CategoryFilter({
         >
           {my ? "အမျိုးအစား / Group" : "Category / Group"}
         </label>
-        <select
+        <ComboBox
           id={`${id}-group`}
           aria-label={t("category")}
           value={groupId}
@@ -63,36 +64,38 @@ export function CategoryFilter({
                 ))}
             </optgroup>
           ))}
-        </select>
+        </ComboBox>
       </div>
-      <div className="min-w-0">
-        <label
-          htmlFor={`${id}-child`}
-          className="block text-xs font-medium text-slate-600 dark:text-slate-400"
-        >
-          {my ? "အုပ်စုခွဲ" : "Subcategory"}
-        </label>
-        <select
-          id={`${id}-child`}
-          value={selected?.parentId ? value : groupId}
-          onChange={(event) => {
-            event.stopPropagation();
-            setValue(event.target.value);
-            onChange(event.target.value);
-          }}
-          disabled={!groupId || children.length === 0}
-          className={filterInputClass}
-        >
-          <option value={groupId}>
-            {my ? "Group နှင့် အုပ်စုခွဲအားလုံး" : "Group + all subcategories"}
-          </option>
-          {children.map((category) => (
-            <option key={category.id} value={category.id}>
-              {name(category)}
+      {children.length > 0 && (
+        <div className="min-w-0">
+          <label
+            htmlFor={`${id}-child`}
+            className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+          >
+            {my ? "အုပ်စုခွဲ" : "Subcategory"}
+          </label>
+          <ComboBox
+            id={`${id}-child`}
+            value={selected?.parentId ? value : groupId}
+            onChange={(event) => {
+              event.stopPropagation();
+              setValue(event.target.value);
+              onChange(event.target.value);
+            }}
+            disabled={!groupId || children.length === 0}
+            className={filterInputClass}
+          >
+            <option value={groupId}>
+              {my ? "Group နှင့် အုပ်စုခွဲအားလုံး" : "Group + all subcategories"}
             </option>
-          ))}
-        </select>
-      </div>
+            {children.map((category) => (
+              <option key={category.id} value={category.id}>
+                {name(category)}
+              </option>
+            ))}
+          </ComboBox>
+        </div>
+      )}
     </>
   );
 }

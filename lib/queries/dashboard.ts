@@ -1,10 +1,12 @@
 import "server-only";
 import { categoryPath, categoryParentSelect } from "@/lib/categories/hierarchy";
 import { cache } from "react";
+import { formatInTimeZone } from "date-fns-tz";
 import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { mapDebtPayment, paymentInclude } from "@/lib/transactions/ledger";
 import { getBudgetSnapshot } from "@/lib/queries/budgets";
 import { Money } from "@/lib/dashboard/math";
 import { dashboardPeriod, fillTrend, summaryTotals } from "@/lib/dashboard/math";
@@ -51,12 +53,14 @@ const dashboardSummary = cache(
     currency: DashboardContext["currency"],
     monthStart: Date,
     now: Date,
+    accountId?: string,
   ): Promise<SummaryData> => {
     const [totals, accounts] = await Promise.all([
       prisma.transaction.groupBy({
         by: ["type"],
         where: {
           userId: userId,
+          accountId,
           currency: currency,
           deletedAt: null,
           transferGroupId: null,
@@ -66,7 +70,7 @@ const dashboardSummary = cache(
         _count: { _all: true },
       }),
       prisma.financialAccount.aggregate({
-        where: { userId: userId, currency: currency, isArchived: false },
+        where: { userId: userId, id: accountId, currency: currency, isArchived: false },
         _sum: { balance: true },
       }),
     ]);
@@ -81,30 +85,15 @@ const dashboardSummary = cache(
 );
 
 export const getDashboardSummary = (ctx: DashboardContext) =>
-  dashboardSummary(ctx.userId, ctx.currency, ctx.monthStart, ctx.now);
+  dashboardSummary(ctx.userId, ctx.currency, ctx.monthStart, ctx.now, ctx.accountId);
 
-export async function getDashboardBalances(ctx: DashboardContext) {
-  const currencies = ["MMK", "THB", "USD"] as const;
-  const [accounts, history] = await Promise.all([
-    prisma.financialAccount.groupBy({
-      by: ["currency"],
-      where: { userId: ctx.userId, isArchived: false },
-      _sum: { balance: true },
-    }),
-    Promise.all(
-      currencies.map((currency) =>
-        prisma.transaction.findFirst({
-          where: { userId: ctx.userId, currency, deletedAt: null, date: { lte: ctx.now } },
-          select: { id: true },
-        }),
-      ),
-    ),
-  ]);
-  return currencies.flatMap((currency, index) => {
-    const balance =
-      accounts.find((account) => account.currency === currency)?._sum.balance?.toFixed(2) ?? "0.00";
-    return history[index] || !new Money(balance).isZero() ? [{ currency, balance }] : [];
+export async function getDashboardAccounts(ctx: DashboardContext) {
+  const accounts = await prisma.financialAccount.findMany({
+    where: { userId: ctx.userId, id: ctx.accountId, balance: { not: 0 } },
+    select: { id: true, name: true, type: true, currency: true, balance: true, isArchived: true },
+    orderBy: [{ isArchived: "asc" }, { isDefault: "desc" }, { createdAt: "asc" }, { id: "asc" }],
   });
+  return accounts.map((account) => ({ ...account, balance: account.balance.toFixed(2) }));
 }
 
 export async function getDashboardTrend(ctx: DashboardContext): Promise<TrendPoint[]> {
@@ -113,6 +102,7 @@ export async function getDashboardTrend(ctx: DashboardContext): Promise<TrendPoi
            "type"::text AS type, SUM("amount") AS amount
     FROM "Transaction"
     WHERE "userId" = ${ctx.userId} AND "currency" = ${ctx.currency}::"Currency"
+      ${ctx.accountId ? Prisma.sql`AND "accountId" = ${ctx.accountId}` : Prisma.empty}
       AND "deletedAt" IS NULL AND "transferGroupId" IS NULL
       AND "date" >= ${ctx.trendStart} AND "date" <= ${ctx.now}
     GROUP BY month, "type" ORDER BY month`;
@@ -127,6 +117,7 @@ export async function getDashboardExpenses(ctx: DashboardContext): Promise<Expen
     by: ["categoryId"],
     where: {
       userId: ctx.userId,
+      accountId: ctx.accountId,
       currency: ctx.currency,
       type: "EXPENSE",
       deletedAt: null,
@@ -156,38 +147,98 @@ export async function getDashboardExpenses(ctx: DashboardContext): Promise<Expen
 }
 
 export async function getDashboardRecent(ctx: DashboardContext): Promise<RecentTransaction[]> {
-  const rows = await prisma.transaction.findMany({
-    where: { userId: ctx.userId, currency: ctx.currency, deletedAt: null, date: { lte: ctx.now } },
-    take: 10,
-    orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }],
-    select: {
-      id: true,
-      amount: true,
-      currency: true,
-      type: true,
-      note: true,
-      date: true,
-      transferGroupId: true,
-      account: { select: { name: true } },
-      category: {
-        select: {
-          name: true,
-          nameMy: true,
-          icon: true,
-          color: true,
-          parent: { select: categoryParentSelect },
+  // Each source contributes at most ten candidates; merge before taking the shared last ten.
+  const [rows, payments] = await prisma.$transaction(
+    [
+      prisma.transaction.findMany({
+        where: {
+          userId: ctx.userId,
+          accountId: ctx.accountId,
+          currency: ctx.currency,
+          deletedAt: null,
+          date: { lte: ctx.now },
         },
-      },
-    },
-  });
-  return rows.map((row) => ({
-    ...row,
-    amount: row.amount.toFixed(2),
-    date: row.date.toISOString(),
-    account: row.account.name,
-    category: categoryPath(row.category),
-    isTransfer: row.transferGroupId !== null,
+        take: 10,
+        orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+        select: {
+          id: true,
+          amount: true,
+          currency: true,
+          type: true,
+          note: true,
+          date: true,
+          createdAt: true,
+          transferGroupId: true,
+          account: { select: { name: true } },
+          category: {
+            select: {
+              name: true,
+              nameMy: true,
+              icon: true,
+              color: true,
+              parent: { select: categoryParentSelect },
+            },
+          },
+        },
+      }),
+      prisma.debtPayment.findMany({
+        where: {
+          userId: ctx.userId,
+          accountId: ctx.accountId,
+          currency: ctx.currency,
+          voidedAt: null,
+          date: { lte: new Date(`${ctx.today}T00:00:00Z`) },
+          debt: { userId: ctx.userId, deletedAt: null },
+        },
+        take: 10,
+        orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+        include: paymentInclude,
+      }),
+    ],
+    { isolationLevel: "RepeatableRead" },
+  );
+  const normal = rows.map(({ createdAt, ...row }) => ({
+    createdAt,
+    data: {
+      ...row,
+      amount: row.amount.toFixed(2),
+      date: row.date.toISOString(),
+      account: row.account.name,
+      category: categoryPath(row.category),
+      isTransfer: row.transferGroupId !== null,
+    } satisfies RecentTransaction,
   }));
+  const debt = payments.map((row) => {
+    const mapped = mapDebtPayment(row, ctx.timeZone);
+    return {
+      createdAt: row.createdAt,
+      data: {
+        id: mapped.id,
+        amount: mapped.amount,
+        currency: mapped.currency,
+        type: mapped.type,
+        note: mapped.note,
+        date:
+          formatInTimeZone(row.createdAt, ctx.timeZone, "yyyy-MM-dd") === mapped.localDate
+            ? row.createdAt.toISOString()
+            : mapped.date,
+        account: mapped.accountName,
+        category: mapped.category,
+        isTransfer: false,
+        debtId: row.debtId,
+        debtKind: row.debt.type,
+      } satisfies RecentTransaction,
+    };
+  });
+  return [...normal, ...debt]
+    .sort(
+      (a, b) =>
+        Date.parse(b.data.date) - Date.parse(a.data.date) ||
+        b.createdAt.getTime() - a.createdAt.getTime() ||
+        b.data.id.localeCompare(a.data.id),
+    )
+    .slice(0, 10)
+    .map((row) => row.data);
 }
 
 export async function getDashboardBudgets(ctx: DashboardContext): Promise<BudgetProgress[]> {

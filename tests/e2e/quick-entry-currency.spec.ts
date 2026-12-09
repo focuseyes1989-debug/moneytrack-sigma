@@ -1,4 +1,4 @@
-import { currencyFlag } from "@/lib/currency-display";
+import { currencyFlag, currencyOptionLabel } from "@/lib/currency-display";
 import { test, expect } from "@playwright/test";
 import { signUpAndSignIn } from "./helpers";
 
@@ -34,12 +34,12 @@ test("quick entry selects MMK, THB or USD and saves into the matching account", 
     dialog = await openEntry(label);
     const currencyPicker = dialog.getByRole("combobox", { name: "Currency", exact: true });
     await expect(currencyPicker.locator("option")).toHaveText(
-      ["MMK", "THB", "USD"].map(currencyFlag),
+      ["MMK", "THB", "USD"].map(currencyOptionLabel),
     );
     await currencyPicker.selectOption(currency);
     const account = dialog.getByRole("combobox", { name: "Account", exact: true });
     await expect(account.locator("option")).toHaveText([
-      `${currency === "MMK" ? "Main Account" : `${currency} Cash`} · ${currencyFlag(currency)}`,
+      `${currency === "MMK" ? "Main Account" : `${currency} Cash`} · ${currencyOptionLabel(currency)}`,
     ]);
     await expect(account.locator("option")).toHaveCount(1);
     await expect(account.locator("option")).toContainText(currencyFlag(currency));
@@ -56,6 +56,8 @@ test("quick entry selects MMK, THB or USD and saves into the matching account", 
     await dialog.getByRole("button", { name: "Save entry", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole("status").filter({ hasText: "Entry saved." })).toBeVisible();
+    if (currency === "MMK" && label === "Add income")
+      await page.screenshot({ path: info.outputPath("entry-saved-notification.png") });
   }
   const accounts = await (await page.request.get(`${origin}/api/settings/accounts`)).json();
   expect(accounts).toHaveLength(3);

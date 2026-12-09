@@ -1,4 +1,6 @@
 "use client";
+import { useTooltipTrigger } from "@/components/charts/use-tooltip-trigger";
+import { ChartInteraction, ChartTooltip as Tooltip } from "@/components/charts/chart-interaction";
 import { formatCurrencyMoney as formatMoney } from "@/lib/currency-display";
 import {
   Bar,
@@ -11,7 +13,6 @@ import {
   Pie,
   PieChart,
   ResponsiveContainer,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
@@ -42,9 +43,9 @@ function ChartFrame({
       {empty ? (
         <EmptyState title={t.noActivity} hint={t.emptyHint} />
       ) : (
-        <div className="mt-5 h-72 min-w-0" role="group" aria-label={title}>
+        <ChartInteraction className="mt-5 h-72 min-w-0" role="group" aria-label={title}>
           {children}
-        </div>
+        </ChartInteraction>
       )}
     </section>
   );
@@ -60,17 +61,26 @@ function Tip({
 }) {
   const { language } = useReportLanguage();
   return (
-    <div className={`${panelClass} max-w-xs p-3 text-xs leading-loose`}>
-      <p className="mb-2 font-semibold">{title}</p>
-      {rows.map((row) => (
-        <p key={row.label}>
-          {row.label}: {formatMoney(row.amount, currency, language)}
-        </p>
-      ))}
+    <div className="w-max max-w-[min(20rem,80vw)] rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed text-slate-900 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+      <p className="mb-2 break-words font-semibold">{title}</p>
+      <dl className="space-y-2">
+        {rows.map((row) => (
+          <div
+            key={row.label}
+            className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
+          >
+            <dt className="min-w-0 break-words text-slate-600 dark:text-slate-300">{row.label}</dt>
+            <dd className="min-w-0 break-words font-semibold tabular-nums">
+              {formatMoney(row.amount, currency, language)}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
 export function MonthlyReportChart({ report }: { report: ReportData }) {
+  const trigger = useTooltipTrigger();
   const { t, language } = useReportLanguage();
   const data = report.monthly.map((row) => ({
     ...row,
@@ -102,6 +112,8 @@ export function MonthlyReportChart({ report }: { report: ReportData }) {
           />
           <Legend wrapperStyle={{ fontSize: 11 }} />
           <Tooltip
+            trigger={trigger}
+            wrapperStyle={{ zIndex: 50 }}
             content={({ active, payload }) => {
               const key = payload?.[0]?.payload?.month as string | undefined;
               const row = report.monthly.find((item) => item.month === key);
@@ -137,6 +149,7 @@ export function MonthlyReportChart({ report }: { report: ReportData }) {
   );
 }
 export function CategoryReportChart({ report }: { report: ReportData }) {
+  const trigger = useTooltipTrigger();
   const { t, language } = useReportLanguage();
   const plots = reportPlotSeries(report, t.other);
   const data = plots.series.map((row) => ({
@@ -164,6 +177,8 @@ export function CategoryReportChart({ report }: { report: ReportData }) {
           </Pie>
           <Legend wrapperStyle={{ fontSize: 10 }} />
           <Tooltip
+            trigger={trigger}
+            wrapperStyle={{ zIndex: 50 }}
             content={({ active, payload }) => {
               const row = payload?.[0]?.payload as (typeof data)[number] | undefined;
               return active && row ? (
@@ -181,6 +196,7 @@ export function CategoryReportChart({ report }: { report: ReportData }) {
   );
 }
 export function DailyReportChart({ report }: { report: ReportData }) {
+  const trigger = useTooltipTrigger();
   const { t, language } = useReportLanguage();
   const data = report.daily.map((row) => ({
     date: row.date,
@@ -213,6 +229,8 @@ export function DailyReportChart({ report }: { report: ReportData }) {
             tickLine={false}
           />
           <Tooltip
+            trigger={trigger}
+            wrapperStyle={{ zIndex: 50 }}
             content={({ active, payload }) => {
               const row = payload?.[0]?.payload as (typeof data)[number] | undefined;
               return active && row ? (
@@ -240,6 +258,7 @@ export function DailyReportChart({ report }: { report: ReportData }) {
   );
 }
 export function StackedCategoryChart({ report }: { report: ReportData }) {
+  const trigger = useTooltipTrigger();
   const { t, language } = useReportLanguage();
   const plots = reportPlotSeries(report, t.other);
   const data = plots.trends.map((row) => ({
@@ -271,6 +290,8 @@ export function StackedCategoryChart({ report }: { report: ReportData }) {
           />
           <Legend wrapperStyle={{ fontSize: 10 }} />
           <Tooltip
+            trigger={trigger}
+            wrapperStyle={{ zIndex: 50 }}
             content={({ active, payload }) => {
               const month = payload?.[0]?.payload?.month as string | undefined;
               const row = plots.trends.find((item) => item.month === month);

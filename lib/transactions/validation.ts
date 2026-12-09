@@ -57,7 +57,9 @@ export const filtersSchema = z
   .object({
     from: optionalDate,
     to: optionalDate,
-    type: z.enum(["", "INCOME", "EXPENSE", "TRANSFER"]).default(""),
+    type: z
+      .enum(["", "INCOME", "EXPENSE", "TRANSFER", "DEBT_PAYMENT", "DEBT_COLLECTION"])
+      .default(""),
     category: z.string().max(100).default(""),
     account: z.string().max(100).default(""),
     currency: z.enum(["", "MMK", "USD", "THB"]).default(""),

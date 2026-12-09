@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useRef, useTransition, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
+import { rememberDateRange } from "@/lib/date-range-memory";
 import { dateRangeUrl } from "@/lib/date-range-navigation";
 
-export function useAutoFilters(path: "/transactions" | "/dashboard" | "/reports") {
+export function useAutoFilters(path: "/transactions" | "/dashboard" | "/reports", userId: string) {
   const formRef = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
@@ -25,7 +26,21 @@ export function useAutoFilters(path: "/transactions" | "/dashboard" | "/reports"
       String(form.get("from") ?? ""),
       String(form.get("to") ?? ""),
     );
-    const navigate = () => startTransition(() => router.push(url, { scroll: false }));
+    const navigate = () => {
+      if ("from" in overrides || "to" in overrides) {
+        const params = new URL(url, window.location.origin).searchParams;
+        rememberDateRange(
+          userId,
+          path,
+          Object.fromEntries(
+            ["from", "to", "preset"].flatMap((key) =>
+              params.get(key) ? [[key, params.get(key)!]] : [],
+            ),
+          ),
+        );
+      }
+      startTransition(() => router.push(url, { scroll: false }));
+    };
     if (delay) timer.current = setTimeout(navigate, delay);
     else navigate();
   };
