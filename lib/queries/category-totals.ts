@@ -9,6 +9,7 @@ export async function getCategoryTotals(
   user: TransactionUser,
   params: Record<string, string | string[] | undefined> = {},
   accountId?: string,
+  shop?: string,
 ) {
   const allTime = params.preset === "all-time";
   const parsed = reportFilterSchema.safeParse(
@@ -29,7 +30,7 @@ export async function getCategoryTotals(
     async (tx) => {
       const [categories, amounts] = await Promise.all([
         tx.category.findMany({
-          where: { userId: user.id, isSystem: false },
+          where: { userId: user.id, isSystem: accountId ? undefined : false },
           select: {
             id: true,
             name: true,
@@ -46,9 +47,12 @@ export async function getCategoryTotals(
           where: {
             userId: user.id,
             accountId,
+            ...(shop ? { account: { shop } } : {}),
             currency,
             deletedAt: null,
-            transferGroupId: null,
+            ...(accountId
+              ? { OR: [{ transferGroupId: null }, { type: "INCOME" as const }] }
+              : { transferGroupId: null }),
             date: { gte: allTime ? undefined : range.start, lt: range.end },
           },
           _sum: { amount: true },

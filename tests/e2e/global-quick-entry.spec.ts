@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { signUpAndSignIn } from "./helpers";
 
-test("quick entry saves income, expense and transfers from every main page", async ({ page }) => {
+test("quick entry saves income, expense and transfers from transaction and report pages", async ({
+  page,
+}) => {
   test.setTimeout(240000);
   await signUpAndSignIn(page);
   const origin = new URL(page.url()).origin;
@@ -13,9 +15,11 @@ test("quick entry saves income, expense and transfers from every main page", asy
   });
   expect(second.status()).toBe(201);
   const target = (await second.json()).id;
-  for (const route of ["/transactions", "/categories", "/budgets", "/reports"]) {
+  for (const route of ["/transactions", "/reports"]) {
     await page.goto(route);
-    const add = page.getByRole("button", { name: "Add transaction", exact: true });
+    const add = page
+      .getByRole("button", { name: "Add transaction", exact: true })
+      .filter({ visible: true });
     await expect(add).toHaveCount(1);
     await expect(add).toBeEnabled();
     for (const label of ["Add income", "Add expense", "Transfer"]) {
@@ -46,10 +50,10 @@ test("quick entry saves income, expense and transfers from every main page", asy
     }
   }
   const balances = await (await page.request.get(`${origin}/api/settings/accounts`)).json();
-  expect(Number(balances.find((a: { id: string }) => a.id === main).balance)).toBe(320);
-  expect(Number(balances.find((a: { id: string }) => a.id === target).balance)).toBe(40);
+  expect(Number(balances.find((a: { id: string }) => a.id === main).balance)).toBe(160);
+  expect(Number(balances.find((a: { id: string }) => a.id === target).balance)).toBe(20);
   await page.goto("/transactions");
-  for (const route of ["/transactions", "/categories", "/budgets", "/reports"]) {
+  for (const route of ["/transactions", "/reports"]) {
     await expect(
       page.getByText(`${route} Add income`, { exact: true }).filter({ visible: true }).first(),
     ).toBeVisible();

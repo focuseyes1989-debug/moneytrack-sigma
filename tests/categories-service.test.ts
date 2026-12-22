@@ -1,12 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { prisma } from "../lib/prisma";
-import {
-  saveCategory,
-  deleteCategory,
-  setCategoryArchived,
-  reorderCategories,
-} from "../lib/categories/service";
+import { saveCategory, deleteCategory, reorderCategories } from "../lib/categories/service";
 type Row = Record<string, unknown>;
 function fixture() {
   const base = {
@@ -140,14 +135,10 @@ function fixture() {
   };
 }
 const category = { name: "New category", type: "EXPENSE", icon: "☕", color: "#059669" };
-test("default deletion is locked; explicit archive and restore remain available", async () => {
+test("unused default categories can be deleted", async () => {
   const db = fixture();
-  await assert.rejects(deleteCategory("owner", "food"), /defaultLocked/);
-  assert.equal(db.row("food")?.isArchived, false);
-  await setCategoryArchived("owner", "food", { isArchived: true, version: 1 });
-  assert.equal(db.row("food")?.isArchived, true);
-  await setCategoryArchived("owner", "food", { isArchived: false, version: 2 });
-  assert.equal(db.row("food")?.isArchived, false);
+  assert.equal((await deleteCategory("owner", "food")).code, "deleted");
+  assert.equal(db.row("food"), undefined);
 });
 test("delete archives transaction/budget references and only hard-deletes unused categories", async () => {
   const db = fixture();

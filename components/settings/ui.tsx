@@ -55,6 +55,10 @@ export function errorMessage(code: string, t: ReturnType<typeof useSettingsText>
       "This record changed. Refresh and try again.",
       "အချက်အလက် ပြောင်းထားပါသည်။ စာမျက်နှာ ပြန်ဖွင့်ပါ။",
     ],
+    accountHasLoan: [
+      "Repay or cancel outstanding account loans before deleting this account.",
+      "Account မဖျက်မီ ကျန်အကြွေးများကို ပြန်ဆပ် သို့မဟုတ် ပယ်ဖျက်ပါ။",
+    ],
     accountHasBalance: [
       "Transfer the remaining balance before deleting this account.",
       "ဤငွေစာရင်းကို မဖျက်မီ လက်ကျန်ငွေကို လွှဲပါ။",

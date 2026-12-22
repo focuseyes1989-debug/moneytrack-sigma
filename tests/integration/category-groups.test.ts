@@ -65,6 +65,49 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
+it("deletes unused defaults and archives used defaults without losing transactions or balances", async () => {
+  const o = await owner();
+  await prisma.category.update({ where: { id: o.old.id }, data: { isDefault: true } });
+  const unused = await prisma.category.create({
+    data: {
+      userId: o.user.id,
+      name: "Default unused",
+      nameMy: "Default unused",
+      type: "INCOME",
+      isDefault: true,
+    },
+  });
+  expect((await deleteCategory(o.user.id, unused.id)).code).toBe("deleted");
+  expect(await prisma.category.findUnique({ where: { id: unused.id } })).toBeNull();
+  const response = await transactions.POST(
+    request("/api/transactions", "POST", {
+      kind: "EXPENSE",
+      amount: "25",
+      currency: "MMK",
+      accountId: o.account.id,
+      categoryId: o.old.id,
+      date: o.context.today,
+      requestKey: crypto.randomUUID(),
+    }),
+  );
+  expect(response.status).toBe(201);
+  const before = await prisma.financialAccount.findUniqueOrThrow({ where: { id: o.account.id } });
+  expect((await deleteCategory(o.user.id, o.old.id)).code).toBe("archived");
+  expect((await prisma.category.findUniqueOrThrow({ where: { id: o.old.id } })).isArchived).toBe(
+    true,
+  );
+  expect(
+    await prisma.transaction.count({
+      where: { userId: o.user.id, categoryId: o.old.id, deletedAt: null },
+    }),
+  ).toBe(1);
+  expect(
+    (
+      await prisma.financialAccount.findUniqueOrThrow({ where: { id: o.account.id } })
+    ).balance.toFixed(2),
+  ).toBe(before.balance.toFixed(2));
+});
+
 it("preserves old links and balances while grouping, and aggregates filters, reports and group budgets", async () => {
   const o = await owner();
   const today = formatInTimeZone(new Date(), "Asia/Yangon", "yyyy-MM-dd");

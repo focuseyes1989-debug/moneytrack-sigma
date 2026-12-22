@@ -280,9 +280,21 @@ async function renderDocument(
       </Page>
       <Page size="A4" style={[styles.page, { fontFamily: family }]}>
         <View>
-          {tables.slice(1, 4).map((table) => (
-            <Table key={table.name} title={table.title} rows={table.rows} />
-          ))}
+          {tables
+            .filter((table) => table.name === "Account loans")
+            .map((table) => (
+              <View key={table.name}>
+                <Table title={table.title} rows={table.rows} />
+                {table.note && (
+                  <Text style={{ fontSize: 6, marginTop: 6, color: "#64748b" }}>{table.note}</Text>
+                )}
+              </View>
+            ))}
+          {tables
+            .filter((table) => ["Categories", "Accounts", "Top 10"].includes(table.name))
+            .map((table) => (
+              <Table key={table.name} title={table.title} rows={table.rows} />
+            ))}
         </View>
         <Footer />
       </Page>

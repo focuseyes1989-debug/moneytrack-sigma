@@ -24,6 +24,7 @@ import {
   useSettingsText,
 } from "./ui";
 type AccountRow = {
+  shop?: string;
   id: string;
   name: string;
   type: "CASH" | "BANK" | "CARD" | "WALLET";
@@ -94,6 +95,11 @@ function AccountsManager({ accounts, reload }: { accounts: AccountRow[]; reload:
                 </span>
                 <h3 className="min-w-0 break-words font-semibold">
                   {a.name}
+                  {a.shop && (
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      {a.shop}
+                    </span>
+                  )}
                   {a.isDefault && (
                     <span className="ml-2 rounded-full bg-emerald-100 px-2 py-1 text-xs text-emerald-900">
                       {t("Default", "မူလ")}
@@ -192,6 +198,7 @@ function AccountForm({
   }, []);
   const [v, setV] = useState({
     name: account?.name ?? "",
+    shop: account?.shop ?? "",
     type: account?.type ?? "CASH",
     currency: account?.currency ?? "MMK",
     openingBalance: "0",
@@ -207,10 +214,10 @@ function AccountForm({
       onCancel={(event) => {
         if (mutation.busy) event.preventDefault();
       }}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-2xl backdrop:bg-black/40 sm:p-6"
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-2xl backdrop:bg-black/40 sm:p-5"
     >
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h3 id={titleId} className="text-lg font-semibold">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h3 id={titleId} className="text-base font-semibold">
           {account ? t("Edit account", "ငွေစာရင်း ပြင်ရန်") : t("New account", "ငွေစာရင်းအသစ်")}
         </h3>
         <button
@@ -239,15 +246,32 @@ function AccountForm({
           })
         }
       >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <SettingsField label={t("Name", "အမည်")}>
-            <input
-              value={v.name}
-              maxLength={100}
-              onChange={(e) => setV({ ...v, name: e.target.value })}
-              className={settingsInput}
-            />
-          </SettingsField>
+        <SettingsField label={t("Shop / group", "ဆိုင် / အုပ်စု")}>
+          <input
+            value={v.shop}
+            maxLength={60}
+            list="account-shop-names"
+            placeholder={t("e.g. Service", "ဥပမာ Service")}
+            onChange={(e) => setV({ ...v, shop: e.target.value })}
+            className={settingsInput}
+          />
+          <datalist id="account-shop-names">
+            <option value="Service" />
+            <option value="Stationary" />
+            <option value="Icecream" />
+          </datalist>
+        </SettingsField>
+        <div className="grid grid-cols-2 items-start gap-x-4 gap-y-3">
+          <div className="col-span-2 sm:col-span-1">
+            <SettingsField label={t("Name", "အမည်")}>
+              <input
+                value={v.name}
+                maxLength={100}
+                onChange={(e) => setV({ ...v, name: e.target.value })}
+                className={settingsInput}
+              />
+            </SettingsField>
+          </div>
           <SettingsField label={t("Type", "အမျိုးအစား")}>
             <div className="relative">
               <AccountTypeIcon
@@ -275,9 +299,7 @@ function AccountForm({
               </ComboBox>
             </div>
           </SettingsField>
-          <SettingsField
-            label={t("Currency (fixed after creation)", "ငွေကြေး (ဖန်တီးပြီး ပြောင်းမရပါ)")}
-          >
+          <SettingsField label={t("Currency", "ငွေကြေး")}>
             <ComboBox
               disabled={!!account}
               value={v.currency}
@@ -292,21 +314,26 @@ function AccountForm({
             </ComboBox>
           </SettingsField>
           {!account && (
-            <SettingsField
-              label={t(
-                "Opening balance (not counted as income)",
-                "အစလက်ကျန် (ဝင်ငွေအဖြစ် မတွက်ပါ)",
-              )}
-            >
-              <input
-                inputMode="decimal"
-                value={v.openingBalance}
-                onChange={(e) => setV({ ...v, openingBalance: e.target.value })}
-                className={settingsInput}
-              />
-            </SettingsField>
+            <div className="col-span-2 sm:col-span-1">
+              <SettingsField label={t("Opening balance", "အစလက်ကျန်")}>
+                <input
+                  inputMode="decimal"
+                  value={v.openingBalance}
+                  onChange={(e) => setV({ ...v, openingBalance: e.target.value })}
+                  className={settingsInput}
+                />
+              </SettingsField>
+            </div>
           )}
         </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {account
+            ? t("Currency is fixed after creation.", "ဖန်တီးပြီးပါက ငွေကြေး ပြောင်းမရပါ။")
+            : t(
+                "Currency is fixed after creation. Opening balance is not income.",
+                "ဖန်တီးပြီး ငွေကြေး ပြောင်းမရပါ။ အစလက်ကျန်ကို ဝင်ငွေအဖြစ် မတွက်ပါ။",
+              )}
+        </p>
       </SettingsForm>
     </dialog>
   );
@@ -359,7 +386,13 @@ function TransferForm({ accounts, onSaved }: { accounts: AccountRow[]; onSaved: 
             >
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name} · {currencyOptionLabel(a.currency)}
+                  {a.name}
+                  {a.shop && (
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      {a.shop}
+                    </span>
+                  )}{" "}
+                  · {currencyOptionLabel(a.currency)}
                 </option>
               ))}
             </ComboBox>
@@ -376,6 +409,11 @@ function TransferForm({ accounts, onSaved }: { accounts: AccountRow[]; onSaved: 
                 .map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
+                    {a.shop && (
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        {a.shop}
+                      </span>
+                    )}
                   </option>
                 ))}
             </ComboBox>

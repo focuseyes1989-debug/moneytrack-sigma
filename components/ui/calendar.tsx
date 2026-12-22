@@ -63,16 +63,16 @@ export function Calendar({
         caption_label: "text-sm font-semibold",
         nav: "absolute inset-x-0 top-0 flex justify-between",
         button_previous:
-          "inline-flex size-11 items-center justify-center rounded-md border border-input bg-card hover:bg-accent",
+          "inline-flex size-11 items-center justify-center rounded-full bg-transparent hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         button_next:
-          "inline-flex size-11 items-center justify-center rounded-md border border-input bg-card hover:bg-accent",
+          "inline-flex size-11 items-center justify-center rounded-full bg-transparent hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         month_grid: "w-full border-collapse",
         weekdays: "flex",
         weekday: "w-[var(--cell-size)] text-center text-xs font-medium text-muted-foreground",
         week: "mt-1 flex w-full",
         day: "relative h-[var(--cell-size)] w-[var(--cell-size)] p-0 text-center",
         day_button:
-          "inline-flex h-[var(--cell-size)] w-[var(--cell-size)] items-center justify-center rounded-md text-sm hover:bg-accent focus-visible:z-10",
+          "inline-flex h-[var(--cell-size)] w-[var(--cell-size)] items-center justify-center rounded-full text-sm hover:bg-accent focus-visible:z-10",
         selected:
           "[&>button]:bg-primary [&>button]:font-semibold [&>button]:text-primary-foreground [&>button:hover]:bg-primary",
         today: "[&>button]:border [&>button]:border-ring",

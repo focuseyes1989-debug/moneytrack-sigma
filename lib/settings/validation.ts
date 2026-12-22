@@ -36,6 +36,7 @@ export const preferencesSchema = z
   })
   .strict();
 export const accountSchema = z.object({
+  shop: z.string().trim().max(60).optional(),
   name: z.string().trim().min(1).max(100),
   type: z.enum(["CASH", "BANK", "CARD", "WALLET"]),
   currency: z.enum(["MMK", "USD", "THB"]),

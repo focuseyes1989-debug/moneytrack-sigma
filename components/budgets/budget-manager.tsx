@@ -2,7 +2,7 @@
 import { formatCurrencyMoney as formatMoney, currencyFlag } from "@/lib/currency-display";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, ArchiveRestore, Pencil, Plus, Repeat2, Wallet } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil, Repeat2, Wallet } from "lucide-react";
 import type { BudgetSnapshot, BudgetStatus } from "@/lib/budgets/types";
 import type { Currency } from "@/lib/dashboard/types";
 import { Money, localeFor } from "@/lib/dashboard/math";
@@ -12,6 +12,7 @@ import { EmptyState, panelClass } from "@/components/dashboard/ui";
 import { BudgetForm, type BudgetCategoryOption } from "./budget-form";
 import { useBudgetLanguage } from "./messages";
 import { budgetRequest } from "./api";
+import { usePageAddAction } from "@/components/dashboard/page-add-action";
 
 const tones = {
   green: "text-emerald-600 dark:text-emerald-400",
@@ -207,6 +208,7 @@ export function BudgetManager({
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [ok, setOk] = useState(false);
+  usePageAddAction("/budgets", t("add"), () => setForm({}));
   const selectedMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : previousMonth(today);
   const range = periodDates(`${selectedMonth}-01`, "MONTHLY");
   const rows = data.rows
@@ -220,22 +222,7 @@ export function BudgetManager({
     .sort((a, b) => b.startDate.localeCompare(a.startDate) || a.name.localeCompare(b.name));
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold leading-loose">{t("title")}</h1>
-          <p className="mt-1 text-sm leading-loose text-slate-500 dark:text-slate-400">
-            {t("subtitle")}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setForm({})}
-          className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white"
-        >
-          <Plus size={18} />
-          {t("add")}
-        </button>
-      </header>
+      <h1 className="sr-only">{t("title")}</h1>
       <div role="tablist" aria-label={t("title")} className="flex flex-wrap gap-2">
         {(["active", "history", "archivedTab"] as const).map((value) => (
           <button

@@ -6,12 +6,14 @@ import { currencyFlag, currencyOptionLabel } from "@/lib/currency-display";
 import {
   createContext,
   useContext,
+  useCallback,
   useEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { PageAddContext, type PageAddAction } from "./page-add-action";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CheckCircle2, Plus, X } from "lucide-react";
@@ -45,7 +47,7 @@ function ActionChooser({
   choose: (kind: QuickKind) => void;
   close: () => void;
 }) {
-  const { d } = useDashboardLanguage();
+  const { d, language } = useDashboardLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const node = dialog.current;
@@ -94,6 +96,14 @@ function ActionChooser({
             {d(label)}
           </button>
         ))}
+        <Link
+          href="/debts?view=accounts&new=1"
+          onClick={close}
+          className="flex min-h-14 items-center gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700"
+        >
+          <ArrowLeftRight size={22} className="text-emerald-700" />
+          {language === "my" ? "Account အချင်းချင်း ငွေချေးရန်" : "Account loan"}
+        </Link>
       </div>
     </dialog>
   );
@@ -114,11 +124,21 @@ function EntryDialog({
   close: () => void;
   saved: () => void;
 }) {
-  const { d } = useDashboardLanguage();
+  const { d, language } = useDashboardLanguage();
+  const params = useSearchParams();
+  const [shop, setShop] = useState(
+    params.get("shop") ?? options.accounts.find((a) => a.id === params.get("account"))?.shop ?? "",
+  );
+  const shops = [...new Set(options.accounts.map((a) => a.shop).filter((v): v is string => !!v))];
   const dialog = useRef<HTMLDialogElement>(null);
   useQuickEntryKeyboard(dialog);
   const [accountId, setAccountId] = useState(
-    options.accounts.find((account) => account.currency === currency)?.id ??
+    options.accounts.find(
+      (account) => account.id === params.get("account") && (!shop || account.shop === shop),
+    )?.id ??
+      options.accounts.find(
+        (account) => account.currency === currency && (!shop || account.shop === shop),
+      )?.id ??
       options.accounts[0]?.id ??
       "",
   );
@@ -133,7 +153,9 @@ function EntryDialog({
       (account) => !options.accounts.some((item) => item.id === account.id),
     ),
   ];
-  const accounts = allAccounts.filter((account) => account.currency === selectedCurrency);
+  const accounts = allAccounts.filter(
+    (account) => account.currency === selectedCurrency && (!shop || account.shop === shop),
+  );
   const [categoryId, setCategoryId] = useState("");
   const [toAccountId, setToAccountId] = useState("");
   const [rate, setRate] = useState("");
@@ -145,7 +167,7 @@ function EntryDialog({
   useEffect(() => {
     if (kind === "TRANSFER") return;
     const matching = [...options.accounts, ...createdAccounts].filter(
-      (a) => a.currency === selectedCurrency,
+      (a) => a.currency === selectedCurrency && (!shop || a.shop === shop),
     );
     if (matching.length) {
       setAccountId((previous) =>
@@ -157,7 +179,7 @@ function EntryDialog({
     let cancelled = false;
     setCreatingAccount(true);
     setError("");
-    void prepareQuickEntryAccount(selectedCurrency)
+    void prepareQuickEntryAccount(selectedCurrency, shop)
       .then((result) => {
         if (cancelled) return;
         if (result.ok) {
@@ -177,7 +199,7 @@ function EntryDialog({
     return () => {
       cancelled = true;
     };
-  }, [kind, selectedCurrency, options.accounts, createdAccounts]);
+  }, [kind, selectedCurrency, options.accounts, createdAccounts, shop]);
   const source = accounts.find((account) => account.id === accountId);
   const targets = allAccounts.filter((account) => account.id !== accountId);
   const target = targets.find((account) => account.id === toAccountId) ?? targets[0];
@@ -247,6 +269,33 @@ function EntryDialog({
           className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-5"
         >
           <fieldset disabled={busy} className="space-y-4">
+            {shops.length > 0 && (
+              <label className="block text-sm">
+                {language === "my" ? "ဆိုင်" : "Shop"}
+                <ComboBox
+                  aria-label={language === "my" ? "ဆိုင်" : "Shop"}
+                  value={shop}
+                  className={control}
+                  onChange={(e) => {
+                    setShop(e.target.value);
+                    setAccountId(
+                      allAccounts.find(
+                        (a) =>
+                          a.currency === selectedCurrency &&
+                          (!e.target.value || a.shop === e.target.value),
+                      )?.id ?? "",
+                    );
+                  }}
+                >
+                  <option value="">{language === "my" ? "ဆိုင်အားလုံး" : "All shops"}</option>
+                  {shops.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </ComboBox>
+              </label>
+            )}
             <label className="block min-w-0 text-sm">
               {d("currency")}
               <ComboBox
@@ -440,6 +489,17 @@ export function QuickEntryProvider({
   const [kind, setKind] = useState<QuickKind | null>(null);
   const [success, setSuccess] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const pathname = usePathname();
+  const [pageAction, setPageAction] = useState<PageAddAction | null>(null);
+  const register = useCallback((action: PageAddAction) => {
+    setPageAction(action);
+    return () => setPageAction((current) => (current === action ? null : current));
+  }, []);
+  const activeAction = pageAction?.path === pathname ? pageAction : null;
+  const openAdd = () => {
+    if (activeAction) activeAction.run();
+    else setChoosing(true);
+  };
   const { d } = useDashboardLanguage();
   const router = useRouter();
   useEffect(() => {
@@ -458,13 +518,13 @@ export function QuickEntryProvider({
         },
       }}
     >
-      {children}
-      <MobileNavigation onAdd={() => setChoosing(true)} ready={ready} />
+      <PageAddContext.Provider value={{ register }}>{children}</PageAddContext.Provider>
+      <MobileNavigation onAdd={openAdd} ready={ready} addLabel={activeAction?.label} />
       <button
         type="button"
-        onClick={() => setChoosing(true)}
+        onClick={openAdd}
         disabled={!ready}
-        aria-label={d("quickAdd")}
+        aria-label={activeAction?.label ?? d("quickAdd")}
         data-quick-add
         className="no-print fixed bottom-6 right-5 z-30 hidden h-14 w-14 place-items-center rounded-2xl bg-emerald-800 text-white shadow-lg hover:bg-emerald-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700 sm:grid"
       >

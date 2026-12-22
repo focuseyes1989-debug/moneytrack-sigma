@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Plus, Pencil, CheckCircle2, HandCoins } from "lucide-react";
+import { Pencil, CheckCircle2, HandCoins } from "lucide-react";
 import { useLanguage } from "@/components/auth/language";
 import { ComboBox } from "@/components/ui/combo-box";
 import { DebtDialog } from "./debt-dialog";
@@ -116,27 +116,7 @@ export function DebtManager({
   );
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">{t("Debts", "အကြွေးစာရင်း")}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {t(
-              "Track what you owe and what others owe you.",
-              "ပေးရန်နှင့် ရရန်အကြွေးများကို မှတ်တမ်းတင်ပါ။",
-            )}
-          </p>
-        </div>
-        <button
-          className={`${button} bg-emerald-800 text-white`}
-          onClick={() => {
-            setError("");
-            setEditing("new");
-          }}
-        >
-          <Plus size={18} />
-          {t("New debt", "အကြွေးအသစ်")}
-        </button>
-      </header>
+      <h1 className="sr-only">{t("Debts", "အကြွေးစာရင်း")}</h1>
       {summaryTypes.length > 0 && (
         <div className="grid grid-cols-2 gap-3">
           {summaryTypes.map((type) => (

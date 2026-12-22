@@ -1,3 +1,4 @@
+import { AccountLoansOverview } from "@/components/account-loans/overview";
 import { prisma } from "@/lib/prisma";
 import { AccountTabs } from "@/components/dashboard/account-tabs";
 import { restoreDateRange } from "@/lib/restore-date-range";
@@ -30,11 +31,17 @@ async function CategoryTotalsSection({
   const currencies = reportCurrencies(params.currency, ctx.currency);
   const totals = await Promise.all(
     currencies.map((currency) =>
-      getCategoryTotals({ ...ctx, id: ctx.userId }, { ...params, currency }, ctx.accountId),
+      getCategoryTotals(
+        { ...ctx, id: ctx.userId },
+        { ...params, currency },
+        ctx.accountId,
+        ctx.shop,
+      ),
     ),
   );
   return (
     <CategoryTotals
+      shop={ctx.shop}
       accountId={ctx.accountId}
       userId={ctx.userId}
       key={JSON.stringify(
@@ -56,13 +63,23 @@ export default async function DashboardPage({
   await restoreDateRange(baseCtx.userId, "/dashboard", params);
   const accounts = await prisma.financialAccount.findMany({
     where: { userId: baseCtx.userId, isArchived: false },
-    select: { id: true, name: true, currency: true, type: true },
+    select: { id: true, name: true, currency: true, type: true, shop: true },
     orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }, { id: "asc" }],
   });
-  const account = accounts.find((row) => row.id === params.account);
+  const shop = typeof params.shop === "string" ? params.shop : undefined;
+  const account = accounts.find((row) => row.id === params.account && (!shop || row.shop === shop));
   const ctx = {
     ...baseCtx,
     accountId: account?.id,
+    shop,
+    shopAccountIds: shop
+      ? (
+          await prisma.financialAccount.findMany({
+            where: { userId: baseCtx.userId, shop },
+            select: { id: true },
+          })
+        ).map((a) => a.id)
+      : undefined,
     currency: account?.currency ?? baseCtx.currency,
   };
   const currencies = account
@@ -74,7 +91,7 @@ export default async function DashboardPage({
       <Suspense fallback={<TopBarSkeleton />}>
         <TopBarSection ctx={ctx} />
       </Suspense>
-      <div key={account?.id ?? "all"} className="space-y-6">
+      <div key={`${shop ?? "all"}:${account?.id ?? "all"}`} className="space-y-6">
         <Suspense
           fallback={
             <div
@@ -83,7 +100,10 @@ export default async function DashboardPage({
             />
           }
         >
-          {!account && <DashboardBudgetAlertSection ctx={ctx} />}
+          {!account && !shop && <DashboardBudgetAlertSection ctx={ctx} />}
+        </Suspense>
+        <Suspense fallback={null}>
+          <AccountLoansOverview ctx={ctx} />
         </Suspense>
         <Suspense fallback={<SummarySkeleton />}>
           <SummarySection ctx={ctx} currencies={currencies} />
@@ -96,7 +116,7 @@ export default async function DashboardPage({
             </div>
           }
         >
-          {!account && <DebtSummarySection ctx={ctx} />}
+          {!account && !shop && <DebtSummarySection ctx={ctx} />}
         </Suspense>
         <Suspense fallback={<SectionSkeleton list />}>
           <CategoryTotalsSection ctx={ctx} params={params} />
@@ -124,11 +144,11 @@ export default async function DashboardPage({
             </Suspense>
           </div>
           <Suspense fallback={<SectionSkeleton list />}>
-            {!account && <BudgetsSection ctx={ctx} />}
+            {!account && !shop && <BudgetsSection ctx={ctx} />}
           </Suspense>
         </section>
         <Suspense fallback={<SectionSkeleton list />}>
-          {!account && <UpcomingSection ctx={ctx} />}
+          {!account && !shop && <UpcomingSection ctx={ctx} />}
         </Suspense>
       </div>
     </>

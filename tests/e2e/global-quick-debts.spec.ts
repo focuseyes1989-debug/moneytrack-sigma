@@ -7,15 +7,7 @@ test("global plus adds payable and receivable debts from every main page and hid
   await signUpAndSignIn(page);
   const origin = new URL(page.url()).origin;
   await expect(page.getByRole("region", { name: "Outstanding debts", exact: true })).toHaveCount(0);
-  const paths = [
-    "/dashboard",
-    "/transactions",
-    "/categories",
-    "/budgets",
-    "/reports",
-    "/debts",
-    "/settings",
-  ];
+  const paths = ["/dashboard", "/transactions", "/reports", "/debts", "/settings"];
   for (const [index, path] of paths.entries()) {
     await page.goto(path);
     await page

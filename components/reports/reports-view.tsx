@@ -8,6 +8,8 @@ import {
 import { useAutoFilters } from "@/components/ui/use-auto-filters";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { DebtPaymentSummary } from "./debt-payment-summary";
+import { AccountLoanSummary } from "./account-loan-summary";
+import type { AccountLoanTotals } from "@/lib/queries/account-loan-totals";
 import type { DebtPaymentTotals } from "@/lib/queries/debt-payment-totals";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Download, Printer } from "lucide-react";
@@ -49,6 +51,7 @@ function metricValue(report: ReportData, key: Metric) {
 }
 export function ReportsView({
   debtPayments = [],
+  accountLoans = [],
   userId,
   reports,
   today,
@@ -56,6 +59,7 @@ export function ReportsView({
 }: {
   userId: string;
   debtPayments?: DebtPaymentTotals;
+  accountLoans?: AccountLoanTotals;
   reports: ReportData[];
   today: string;
   filterCurrency?: string;
@@ -63,11 +67,16 @@ export function ReportsView({
   const { t, language } = useReportLanguage();
   const base = reports[0];
   const visible = reports.filter((report) => report.summary.count > 0);
+  const exportable = reports.filter(
+    (report) =>
+      report.summary.count > 0 ||
+      accountLoans.some((row) => row.currency === report.range.currency),
+  );
   const [detailCurrency, setDetailCurrency] = useState(
-    visible[0]?.range.currency ?? base.range.currency,
+    exportable[0]?.range.currency ?? base.range.currency,
   );
   const report =
-    visible.find((item) => item.range.currency === detailCurrency) ?? visible[0] ?? base;
+    exportable.find((item) => item.range.currency === detailCurrency) ?? exportable[0] ?? base;
   const currency = report.range.currency;
   const [preset, setPreset] = useState(base.range.preset);
   const [range, setRange] = useState({ from: base.range.from, to: base.range.to });
@@ -86,14 +95,13 @@ export function ReportsView({
     "mt-1.5 h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-base sm:text-sm dark:border-slate-700";
   return (
     <section aria-label="Reports" className="report-root space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold leading-loose">{t.title}</h1>
-          <p className="mt-1 text-sm leading-loose text-slate-500 dark:text-slate-400">
-            {t.subtitle}
-          </p>
-        </div>
-        {visible.length > 0 && (
+      <h1 className="sr-only">{t.title}</h1>
+      <header
+        className={
+          exportable.length > 0 ? "flex flex-wrap items-center justify-end gap-4" : "hidden"
+        }
+      >
+        {exportable.length > 0 && (
           <div className="no-print flex flex-wrap items-end gap-2">
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
               {language === "my" ? "Chart / Export ငွေကြေး" : "Chart / Export currency"}
@@ -105,7 +113,7 @@ export function ReportsView({
                 onChange={(event) => setDetailCurrency(event.target.value as typeof currency)}
                 className={input}
               >
-                {visible.map((item) => (
+                {exportable.map((item) => (
                   <option
                     key={item.range.currency}
                     value={item.range.currency}
@@ -213,9 +221,10 @@ export function ReportsView({
         </p>
       )}
       <DebtPaymentSummary totals={debtPayments} />
+      <AccountLoanSummary totals={accountLoans} />
       {visible.length === 0 ? (
         <p role="status" className={`${panelClass} p-5 text-sm text-slate-500 dark:text-slate-400`}>
-          {debtPayments.length > 0
+          {debtPayments.length > 0 || accountLoans.length > 0
             ? language === "my"
               ? "ရွေးထားသောကာလနှင့် ငွေကြေးအတွက် ဝင်ငွေ/ထွက်ငွေမှတ်တမ်း မရှိပါ။"
               : "No income or expense entries for this period and currency."

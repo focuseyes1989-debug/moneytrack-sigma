@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   ArrowLeftRight,
   ChartNoAxesColumn,
@@ -18,9 +18,20 @@ import { useReportLanguage } from "@/components/reports/language";
 import { useLanguage } from "@/components/auth/language";
 import { useMobileKeyboard } from "./use-mobile-keyboard";
 
-export function MobileNavigation({ onAdd, ready }: { onAdd: () => void; ready: boolean }) {
+import { transactionsNavigationHref } from "@/lib/account-navigation";
+
+export function MobileNavigation({
+  onAdd,
+  ready,
+  addLabel,
+}: {
+  onAdd: () => void;
+  ready: boolean;
+  addLabel?: string;
+}) {
   useMobileKeyboard();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { d } = useDashboardLanguage();
   const { t } = useTransactionLanguage();
   const { t: categories } = useCategoryLanguage();
@@ -47,14 +58,16 @@ export function MobileNavigation({ onAdd, ready }: { onAdd: () => void; ready: b
               type="button"
               disabled={!ready}
               onClick={onAdd}
-              aria-label={d("quickAdd")}
+              aria-label={addLabel ?? d("quickAdd")}
               className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-emerald-800 text-white shadow-md hover:bg-emerald-900 disabled:opacity-50"
             >
               <Plus size={26} aria-hidden="true" />
             </button>
           )}
           <Link
-            href={href}
+            href={
+              href === "/transactions" ? transactionsNavigationHref(pathname, searchParams) : href
+            }
             aria-label={label}
             title={label}
             aria-current={pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined}

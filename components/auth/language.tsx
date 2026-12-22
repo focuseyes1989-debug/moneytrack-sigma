@@ -156,7 +156,7 @@ export function LanguageToggle({
   const { language, setLanguage } = useLanguage();
   return (
     <div
-      className="flex rounded-full border border-slate-200 p-1 text-sm dark:border-slate-700"
+      className={`flex items-center rounded-full text-sm ${compact ? "gap-0.5" : "border border-slate-200 p-1 dark:border-slate-700"}`}
       aria-label="Language / ဘာသာစကား"
     >
       {(["my", "en"] as const).map((value) => (
@@ -177,7 +177,7 @@ export function LanguageToggle({
           }}
           className={`rounded-full ${compact ? "px-2" : "px-3"} py-1.5 ${language === value ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900" : "text-slate-600 dark:text-slate-300"}`}
         >
-          {value === "my" ? "မြန်မာ" : compact ? "EN" : "English"}
+          {value === "my" ? (compact ? "MM" : "မြန်မာ") : compact ? "EN" : "English"}
         </button>
       ))}
     </div>

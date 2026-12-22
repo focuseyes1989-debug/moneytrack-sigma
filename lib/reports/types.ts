@@ -31,6 +31,12 @@ export type ReportTransaction = {
 };
 export type Comparison = { previous: string; change: string | null };
 export type ReportData = {
+  accountLoans?: {
+    type: "LOAN" | "REPAYMENT";
+    currency: Currency;
+    amount: string;
+    count: number;
+  }[];
   range: {
     from: string;
     to: string;

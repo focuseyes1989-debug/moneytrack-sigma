@@ -16,15 +16,25 @@ test("account type icons appear and accounts edit in a dialog without changing b
   await page.goto("/settings/accounts");
   for (const type of ["CASH", "BANK", "CARD", "WALLET"])
     await expect(page.locator(`article [data-account-type="${type}"]`)).toHaveCount(1);
+  await page.getByRole("button", { name: "Add account", exact: true }).click();
+  const newDialog = page.getByRole("dialog", { name: "New account", exact: true });
+  await expect(newDialog.getByLabel("Opening balance", { exact: true })).toBeVisible();
+  const currencyBox = await newDialog
+    .getByRole("combobox", { name: "Currency", exact: true })
+    .boundingBox();
+  const openingBox = await newDialog.getByLabel("Opening balance", { exact: true }).boundingBox();
+  if (page.viewportSize()!.width >= 640)
+    expect(Math.abs(currencyBox!.y - openingBox!.y)).toBeLessThan(2);
+  expect(await newDialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await newDialog.screenshot({ path: info.outputPath("new-account-dialog.png") });
+  await newDialog.getByRole("button", { name: "Cancel", exact: true }).click();
   const bank = page
     .getByRole("article")
     .filter({ has: page.getByRole("heading", { name: "BANK account", exact: true }) });
   await bank.getByRole("button", { name: "Edit", exact: true }).click();
   let dialog = page.getByRole("dialog", { name: "Edit account", exact: true });
   await expect(dialog).toBeVisible();
-  await expect(
-    dialog.getByRole("combobox", { name: "Currency (fixed after creation)", exact: true }),
-  ).toBeDisabled();
+  await expect(dialog.getByRole("combobox", { name: "Currency", exact: true })).toBeDisabled();
   await dialog.getByLabel("Name", { exact: true }).fill("Updated bank");
   await dialog.getByLabel("Type", { exact: true }).click();
   const picker = page.getByRole("dialog", { name: "Type", exact: true });

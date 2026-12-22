@@ -8,12 +8,13 @@ import { ensureCurrencyAccount } from "@/lib/settings/accounts";
 import { allowAttempt } from "@/lib/auth/rate-limit";
 import { revalidatePath } from "next/cache";
 
-export async function prepareQuickEntryAccount(input: unknown) {
+export async function prepareQuickEntryAccount(input: unknown, shopInput: unknown = "") {
   try {
     const currency = z.enum(["MMK", "THB", "USD"]).parse(input);
+    const shop = z.string().trim().max(60).parse(shopInput);
     const user = await transactionUser();
     if (!(await allowAttempt("quick-account", user.id, 120))) return { ok: false as const };
-    const account = await ensureCurrencyAccount(user.id, currency);
+    const account = await ensureCurrencyAccount(user.id, currency, shop);
     revalidatePath("/settings/accounts");
     return { ok: true as const, account };
   } catch {

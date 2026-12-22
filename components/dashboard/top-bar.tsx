@@ -1,13 +1,11 @@
 "use client";
 import Link from "next/link";
-import { Wallet } from "lucide-react";
 import type { Currency } from "@/lib/dashboard/types";
 import { useDashboardLanguage } from "./messages";
 import { MoneyText } from "./ui";
 import { AccountTypeIcon, type AccountType } from "@/components/accounts/account-type-icon";
 
 export function TopBar({
-  name,
   accounts,
   selected = false,
 }: {
@@ -20,9 +18,10 @@ export function TopBar({
     currency: Currency;
     balance: string;
     isArchived: boolean;
+    shop?: string;
   }[];
 }) {
-  const { d, language } = useDashboardLanguage();
+  const { language } = useDashboardLanguage();
   const title = selected
     ? language === "my"
       ? "ရွေးထားသော Account"
@@ -39,21 +38,8 @@ export function TopBar({
         aria-hidden="true"
         className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border-[32px] border-white/5"
       />
-      <div className="relative min-w-0 space-y-5 p-5 xl:p-7">
+      <div className="relative min-w-0 p-4 sm:p-5 xl:p-6">
         <div className="min-w-0">
-          <div className="mb-3 hidden items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-emerald-50 xl:inline-flex">
-            <Wallet size={15} aria-hidden="true" />
-            {d("overview")}
-          </div>
-          <h1 className="break-words text-xl font-semibold leading-relaxed tracking-tight xl:text-2xl">
-            {d("greeting")}
-            {name ? `, ${name}` : ""}.
-          </h1>
-          <p className="mt-1.5 hidden text-sm leading-relaxed text-emerald-100 xl:block">
-            {d("subtitle")}
-          </p>
-        </div>
-        <div className="min-w-0 border-t border-white/20 pt-4">
           <h2 className="mb-3 flex items-center gap-2 text-sm font-medium text-emerald-50">
             {title}
             <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs tabular-nums">
@@ -65,7 +51,7 @@ export function TopBar({
               {accounts.map((account) => (
                 <li key={account.id} aria-label={account.name} className="min-w-0">
                   <Link
-                    href={`/transactions?account=${encodeURIComponent(account.id)}`}
+                    href={`/transactions?${new URLSearchParams({ account: account.id, ...(account.shop ? { shop: account.shop } : {}) })}`}
                     prefetch={false}
                     aria-label={`${account.name} — ${language === "my" ? "စာရင်းများကြည့်ရန်" : "View transactions"}`}
                     className="block h-full min-w-0 rounded-xl border border-white/15 bg-white/10 p-3 transition-colors hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:rounded-2xl sm:p-4"

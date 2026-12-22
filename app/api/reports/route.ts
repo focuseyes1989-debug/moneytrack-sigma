@@ -3,6 +3,7 @@ import { reportUser, getReportData } from "@/lib/queries/reports";
 import { reportFilterSchema } from "@/lib/reports/range";
 import { TransactionError } from "@/lib/transactions/errors";
 import { allowAttempt } from "@/lib/auth/rate-limit";
+import { getAccountLoanTotals } from "@/lib/queries/account-loan-totals";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,8 +17,14 @@ export async function GET(request: Request) {
     const filter = parsed.data;
     if (filter.format !== "json" && !(await allowAttempt("report-export", user.id, 20)))
       throw new TransactionError("tooManyRequests", 429);
-    const report = await getReportData(user, filter),
-      language = filter.language ?? user.language;
+    const base = await getReportData(user, filter);
+    const report = {
+      ...base,
+      accountLoans: await getAccountLoanTotals(user.id, base.range.from, base.range.to, [
+        base.range.currency,
+      ]),
+    };
+    const language = filter.language ?? user.language;
     if (filter.format === "json") return Response.json(report);
     const filename = `moneytrack-${report.range.from}-${report.range.to}-${report.range.currency}.${filter.format}`;
     const headers = {

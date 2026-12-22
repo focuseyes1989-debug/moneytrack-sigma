@@ -91,7 +91,7 @@ export function NotificationBell() {
           setOpen(!open);
           if (!open) void refresh();
         }}
-        className="relative rounded-xl border border-slate-200 p-2.5 dark:border-slate-700"
+        className="relative flex size-11 items-center justify-center rounded-full hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
       >
         <Bell size={18} aria-hidden="true" />
         {unread > 0 && (

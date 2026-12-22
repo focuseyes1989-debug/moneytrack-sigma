@@ -1,5 +1,10 @@
 const en = {
   title: "Reports",
+  accountLoans: "Internal account loans",
+  accountLoansLent: "Account loans lent",
+  accountLoanRepayments: "Account loan repayments",
+  accountLoansExcluded:
+    "These amounts are separate from income, expenses and net savings. Each loan or repayment is counted once.",
   subtitle: "Understand the patterns behind your money.",
   "this-month": "This month",
   "last-month": "Last month",
@@ -73,6 +78,11 @@ const en = {
 type Key = keyof typeof en;
 const my: Record<Key, string> = {
   title: "အစီရင်ခံစာများ",
+  accountLoans: "Account အချင်းချင်း ချေးငွေ",
+  accountLoansLent: "Account ချေးပေးငွေစုစုပေါင်း",
+  accountLoanRepayments: "Account ပြန်ဆပ်ငွေစုစုပေါင်း",
+  accountLoansExcluded:
+    "ဝင်ငွေ၊ ထွက်ငွေနှင့် အသားတင်စုဆောင်းငွေထဲ မထည့်တွက်ပါ။ ချေးငွေနှင့် ပြန်ဆပ်ငွေတစ်ခုစီကို တစ်ကြိမ်သာ တွက်ထားသည်။",
   subtitle: "သင့်ငွေကြေးအလေ့အထများကို လေ့လာကြည့်ပါ။",
   "this-month": "ယခုလ",
   "last-month": "ပြီးခဲ့သောလ",

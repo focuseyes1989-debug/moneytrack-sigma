@@ -5,12 +5,12 @@ import { accountSchema } from "./validation";
 import { ownerLock } from "./security";
 import type { Currency } from "@prisma/client";
 
-export async function ensureCurrencyAccount(userId: string, currency: Currency) {
+export async function ensureCurrencyAccount(userId: string, currency: Currency, shop = "") {
   return prisma.$transaction(async (tx) => {
     await ownerLock(tx, userId);
-    const select = { id: true, name: true, currency: true } as const;
+    const select = { id: true, name: true, currency: true, shop: true } as const;
     const existing = await tx.financialAccount.findFirst({
-      where: { userId, currency, isArchived: false },
+      where: { userId, currency, shop, isArchived: false },
       orderBy: [{ isDefault: "desc" }, { name: "asc" }],
       select,
     });
@@ -21,13 +21,14 @@ export async function ensureCurrencyAccount(userId: string, currency: Currency) 
     });
     if (all.filter((a) => !a.isArchived).length >= 100) throw new TransactionError("accountLimit");
     const names = new Set(all.map((a) => a.name));
-    const base = `${currency} Cash`;
+    const base = `${shop ? `${shop} ` : ""}${currency} Cash`;
     let name = base;
     for (let suffix = 2; names.has(name); suffix++) name = `${base} (${suffix})`;
     const account = await tx.financialAccount.create({
       data: {
         userId,
         currency,
+        shop,
         name,
         type: "CASH",
         balance: "0",
@@ -76,12 +77,18 @@ export async function saveAccount(userId: string, raw: unknown, id?: string) {
     const account = old
       ? await tx.financialAccount.update({
           where: { id: old.id },
-          data: { name: v.name, type: v.type, version: { increment: 1 } },
+          data: {
+            name: v.name,
+            type: v.type,
+            ...(v.shop !== undefined ? { shop: v.shop } : {}),
+            version: { increment: 1 },
+          },
         })
       : await tx.financialAccount.create({
           data: {
             userId,
             name: v.name,
+            shop: v.shop ?? "",
             type: v.type,
             currency: v.currency,
             balance: v.openingBalance,
@@ -122,7 +129,18 @@ export async function accountAction(
       return "default";
     }
     if (!old.balance.isZero()) throw new TransactionError("accountHasBalance", 409);
+    const openLoans = await tx.$queryRaw<{ id: string }[]>`
+      SELECT l.id FROM "AccountLoan" l
+      WHERE l."userId"=${userId} AND l."cancelledAt" IS NULL
+        AND (l."lenderAccountId"=${id} OR l."borrowerAccountId"=${id})
+        AND l.amount > COALESCE((SELECT SUM(p.amount) FROM "AccountLoanPayment" p
+          WHERE p."userId"=${userId} AND p."loanId"=l.id AND p."voidedAt" IS NULL),0)
+      LIMIT 1`;
+    if (openLoans.length) throw new TransactionError("accountHasLoan", 409);
     const referenced =
+      (await tx.accountLoan.count({
+        where: { userId, OR: [{ lenderAccountId: id }, { borrowerAccountId: id }] },
+      })) +
       (await tx.debtPayment.count({ where: { userId, accountId: id } })) +
       (await tx.transaction.count({ where: { userId, accountId: id } })) +
       (await tx.recurringRule.count({ where: { userId, accountId: id } }));

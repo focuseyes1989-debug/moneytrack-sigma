@@ -19,14 +19,9 @@ const subscribeToHydration = () => () => {};
 
 const presets: [RangePreset, string, string][] = [
   ["today", "Today", "ယနေ့"],
-  ["yesterday", "Yesterday", "မနေ့က"],
-  ["last-7-days", "Last 7 days", "နောက်ဆုံး ၇ ရက်"],
-  ["last-week", "Last week", "ပြီးခဲ့သည့်အပတ်"],
-  ["this-month", "This month", "ယခုလ"],
-  ["last-month", "Last month", "ပြီးခဲ့သည့်လ"],
-  ["last-3-months", "Last 3 months", "နောက်ဆုံး ၃ လ"],
-  ["last-quarter", "Last quarter", "ပြီးခဲ့သည့်သုံးလပတ်"],
-  ["this-year", "This year", "ယခုနှစ်"],
+  ["this-month", "This Month", "ယခုလ"],
+  ["last-month", "Last Month", "ပြီးခဲ့သည့်လ"],
+  ["this-year", "This Year", "ယခုနှစ်"],
 ];
 export function DateRangePicker({
   from,
@@ -182,13 +177,15 @@ export function DateRangePicker({
                 {allowAllTime && (
                   <option value="all-time">{my ? "အစမှ ယနေ့အထိ" : "All time"}</option>
                 )}
-                <option value="custom">{my ? "စိတ်ကြိုက် ရက်အပိုင်းအခြား" : "Custom range"}</option>
+                <option value="custom" hidden disabled>
+                  {my ? "စိတ်ကြိုက် ရက်အပိုင်းအခြား" : "Custom range"}
+                </option>
               </ComboBox>
             </div>
             <div
               role="group"
               aria-label={my ? "အမြန်ရွေးချယ်ရန်" : "Quick date ranges"}
-              className="hidden gap-1 border-slate-200 p-2 dark:border-slate-800 sm:flex sm:w-36 sm:flex-col sm:border-r"
+              className="hidden gap-1 border-slate-200 p-2 dark:border-slate-800 sm:flex sm:w-32 sm:flex-col sm:border-r"
             >
               {presets.map(([key, en, mm]) => (
                 <button

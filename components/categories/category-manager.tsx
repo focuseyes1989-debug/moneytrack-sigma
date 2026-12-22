@@ -1,6 +1,6 @@
 "use client";
 import { formatCurrencyMoney as formatMoney } from "@/lib/currency-display";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   DndContext,
@@ -26,9 +26,7 @@ import {
   ArrowDown,
   ArrowUp,
   GripVertical,
-  LockKeyhole,
   Pencil,
-  Plus,
   Sparkles,
   Search,
   X,
@@ -41,10 +39,9 @@ import { CategoryForm } from "./category-form";
 import { CategoryGlyph } from "./category-glyph";
 import { iconForeground } from "./color-picker";
 import { useCategoryLanguage } from "./messages";
+import { usePageAddAction } from "@/components/dashboard/page-add-action";
 import { categoryRequest } from "./api";
 import { categoryTreeOrder } from "@/lib/categories/hierarchy";
-
-const subscribeToHydration = () => () => {};
 
 type Operation = { row: CategoryRecord; kind: "delete" | "archive" | "restore" };
 function ConfirmCategory({
@@ -231,7 +228,6 @@ function CategoryCard({
                 )}
                 {row.isDefault && (
                   <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                    <LockKeyhole size={11} aria-hidden="true" />
                     {t("default")}
                   </span>
                 )}
@@ -301,11 +297,9 @@ function CategoryCard({
             </button>
             <button
               type="button"
-              disabled={busy || row.isDefault}
-              aria-label={
-                row.isDefault ? t("locked") : t(row.referenceCount ? "archive" : "delete")
-              }
-              title={row.isDefault ? t("locked") : t(row.referenceCount ? "archive" : "delete")}
+              disabled={busy}
+              aria-label={t(row.referenceCount ? "archive" : "delete")}
+              title={t(row.referenceCount ? "archive" : "delete")}
               onClick={() => onOperation({ row, kind: "delete" })}
               className="rounded-lg p-2 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-30 dark:text-red-400 dark:hover:bg-red-950"
             >
@@ -344,11 +338,6 @@ function CategoryCard({
 export function CategoryManager({ data }: { data: CategoryData }) {
   const { t, language } = useCategoryLanguage();
   const router = useRouter();
-  const hydrated = useSyncExternalStore(
-    subscribeToHydration,
-    () => true,
-    () => false,
-  );
   const [type, setType] = useState<"INCOME" | "EXPENSE">("EXPENSE"),
     [archived, setArchived] = useState(false);
   const [rows, setRows] = useState(data.categories),
@@ -361,6 +350,7 @@ export function CategoryManager({ data }: { data: CategoryData }) {
     suggestion?: CategorySuggestion;
     parentId?: string;
   } | null>(null);
+  usePageAddAction("/categories", t("add"), () => setForm({}));
   const [search, setSearch] = useState("");
   const normalizeSearch = (value: string) => value.normalize("NFKC").toLocaleLowerCase().trim();
   const query = normalizeSearch(search);
@@ -480,23 +470,7 @@ export function CategoryManager({ data }: { data: CategoryData }) {
   }
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold leading-loose">{t("title")}</h1>
-          <p className="mt-1 text-sm leading-loose text-slate-500 dark:text-slate-400">
-            {t("subtitle")}
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled={busy || !hydrated}
-          onClick={() => setForm({})}
-          className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
-        >
-          <Plus size={18} />
-          {t("add")}
-        </button>
-      </header>
+      <h1 className="sr-only">{t("title")}</h1>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div
           role="tablist"

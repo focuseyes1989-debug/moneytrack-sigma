@@ -44,17 +44,19 @@ export function RecentTransactions({
             <li key={row.id} className="py-4 first:pt-0 last:pb-0">
               <Link
                 href={
-                  row.debtId
-                    ? `/debts?type=${row.debtKind}&status=ALL#debt-${row.debtId}`
-                    : `/transactions/${row.id}`
+                  row.loanId
+                    ? `/debts?view=accounts&status=ALL#loan-${row.loanId}`
+                    : row.debtId
+                      ? `/debts?type=${row.debtKind}&status=ALL#debt-${row.debtId}`
+                      : `/transactions/${row.id}`
                 }
                 prefetch={false}
                 className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700"
               >
                 <span
-                  className={`shrink-0 rounded-xl p-2.5 ${row.isTransfer || row.debtId ? "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300" : row.type === "INCOME" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}
+                  className={`shrink-0 rounded-xl p-2.5 ${row.isTransfer || row.debtId || row.loanId ? "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300" : row.type === "INCOME" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : "bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300"}`}
                 >
-                  {row.debtId ? (
+                  {row.debtId || row.loanId ? (
                     <HandCoins size={18} aria-hidden="true" />
                   ) : (
                     <CategoryIcon icon={row.category.icon} transfer={row.isTransfer} />
@@ -71,6 +73,11 @@ export function RecentTransactions({
                   {row.debtKind && (
                     <p className="text-xs font-medium leading-relaxed text-blue-700 dark:text-blue-300">
                       {d(row.debtKind === "PAYABLE" ? "debtPayment" : "debtCollection")}
+                    </p>
+                  )}
+                  {row.loanKind && (
+                    <p className="text-xs font-medium leading-relaxed text-blue-700 dark:text-blue-300">
+                      {d(row.loanKind === "ACCOUNT_LOAN" ? "accountLoan" : "accountRepayment")}
                     </p>
                   )}
                   <p className="truncate text-xs leading-relaxed text-slate-500 dark:text-slate-400">

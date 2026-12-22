@@ -6,10 +6,11 @@ export type ExportCell = string | number;
 export function reportTables(
   report: ReportData,
   language: Language,
-): { name: string; title: string; rows: ExportCell[][] }[] {
+): { name: string; title: string; rows: ExportCell[][]; note?: string }[] {
   const t = reportLabels(language),
     currency = report.range.currency;
   const metrics = ["income", "expense", "net", "averageDaily"] as const;
+  const loans = (report.accountLoans ?? []).filter((row) => row.currency === currency);
   return [
     {
       name: "Summary",
@@ -36,6 +37,28 @@ export function reportTables(
         [t.biggestExpense, report.summary.biggestExpense?.amount ?? "0.00"],
       ],
     },
+    ...(loans.length
+      ? [
+          {
+            name: "Account loans",
+            title: t.accountLoans,
+            note: t.accountLoansExcluded,
+            rows: [
+              [t.type, t.amount, t.count, t.currency],
+              ...(["LOAN", "REPAYMENT"] as const).flatMap((type) =>
+                loans
+                  .filter((row) => row.type === type)
+                  .map((row) => [
+                    type === "LOAN" ? t.accountLoansLent : t.accountLoanRepayments,
+                    row.amount,
+                    row.count,
+                    row.currency,
+                  ]),
+              ),
+            ],
+          },
+        ]
+      : []),
     {
       name: "Categories",
       title: t.categoryTable,
@@ -121,6 +144,7 @@ export const exportReportCsv = (report: ReportData, language: Language) =>
     reportTables(report, language).flatMap((table) => [
       [table.title],
       ...table.rows.map((row) => row.map(String)),
+      ...(table.note ? [[table.note]] : []),
       [],
     ]),
   );

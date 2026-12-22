@@ -32,15 +32,7 @@ export function SettingsNavigation({ children }: { children: React.ReactNode }) 
   }, [pathname]);
   return (
     <>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">{t("Settings", "ဆက်တင်များ")}</h1>
-        <p className="mt-2 text-sm text-slate-500">
-          {t(
-            "Manage your profile, money and security.",
-            "ကိုယ်ရေးအချက်အလက်၊ ငွေစာရင်းနှင့် လုံခြုံရေးကို စီမံပါ။",
-          )}
-        </p>
-      </div>
+      <h1 className="sr-only">{t("Settings", "ဆက်တင်များ")}</h1>
       <div className="grid min-w-0 gap-6 xl:grid-cols-[210px_minmax(0,1fr)]">
         <nav
           ref={navRef}

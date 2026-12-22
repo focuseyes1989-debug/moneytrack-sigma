@@ -7,6 +7,11 @@ import { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { mapDebtPayment, paymentInclude } from "@/lib/transactions/ledger";
+import {
+  loanLedgerInclude,
+  loanPaymentLedgerInclude,
+  mapAccountLoanEvent,
+} from "@/lib/transactions/account-loan-ledger";
 import { getBudgetSnapshot } from "@/lib/queries/budgets";
 import { Money } from "@/lib/dashboard/math";
 import { dashboardPeriod, fillTrend, summaryTotals } from "@/lib/dashboard/math";
@@ -54,6 +59,7 @@ const dashboardSummary = cache(
     monthStart: Date,
     now: Date,
     accountId?: string,
+    shop?: string,
   ): Promise<SummaryData> => {
     const [totals, accounts] = await Promise.all([
       prisma.transaction.groupBy({
@@ -61,16 +67,25 @@ const dashboardSummary = cache(
         where: {
           userId: userId,
           accountId,
+          ...(shop ? { account: { shop } } : {}),
           currency: currency,
           deletedAt: null,
-          transferGroupId: null,
+          ...(accountId
+            ? { OR: [{ transferGroupId: null }, { type: "INCOME" as const }] }
+            : { transferGroupId: null }),
           date: { gte: monthStart, lte: now },
         },
         _sum: { amount: true },
         _count: { _all: true },
       }),
       prisma.financialAccount.aggregate({
-        where: { userId: userId, id: accountId, currency: currency, isArchived: false },
+        where: {
+          userId: userId,
+          id: accountId,
+          ...(shop ? { shop } : {}),
+          currency: currency,
+          isArchived: false,
+        },
         _sum: { balance: true },
       }),
     ]);
@@ -85,12 +100,25 @@ const dashboardSummary = cache(
 );
 
 export const getDashboardSummary = (ctx: DashboardContext) =>
-  dashboardSummary(ctx.userId, ctx.currency, ctx.monthStart, ctx.now, ctx.accountId);
+  dashboardSummary(ctx.userId, ctx.currency, ctx.monthStart, ctx.now, ctx.accountId, ctx.shop);
 
 export async function getDashboardAccounts(ctx: DashboardContext) {
   const accounts = await prisma.financialAccount.findMany({
-    where: { userId: ctx.userId, id: ctx.accountId, balance: { not: 0 } },
-    select: { id: true, name: true, type: true, currency: true, balance: true, isArchived: true },
+    where: {
+      userId: ctx.userId,
+      id: ctx.accountId,
+      ...(ctx.shop ? { shop: ctx.shop } : {}),
+      balance: { not: 0 },
+    },
+    select: {
+      id: true,
+      name: true,
+      type: true,
+      currency: true,
+      balance: true,
+      isArchived: true,
+      shop: true,
+    },
     orderBy: [{ isArchived: "asc" }, { isDefault: "desc" }, { createdAt: "asc" }, { id: "asc" }],
   });
   return accounts.map((account) => ({ ...account, balance: account.balance.toFixed(2) }));
@@ -102,8 +130,10 @@ export async function getDashboardTrend(ctx: DashboardContext): Promise<TrendPoi
            "type"::text AS type, SUM("amount") AS amount
     FROM "Transaction"
     WHERE "userId" = ${ctx.userId} AND "currency" = ${ctx.currency}::"Currency"
+      ${ctx.shop ? Prisma.sql`AND "accountId" IN (SELECT id FROM "FinancialAccount" WHERE "userId"=${ctx.userId} AND shop=${ctx.shop})` : Prisma.empty}
       ${ctx.accountId ? Prisma.sql`AND "accountId" = ${ctx.accountId}` : Prisma.empty}
-      AND "deletedAt" IS NULL AND "transferGroupId" IS NULL
+      AND "deletedAt" IS NULL
+      ${ctx.accountId ? Prisma.sql`AND ("transferGroupId" IS NULL OR "type" = 'INCOME')` : Prisma.sql`AND "transferGroupId" IS NULL`}
       AND "date" >= ${ctx.trendStart} AND "date" <= ${ctx.now}
     GROUP BY month, "type" ORDER BY month`;
   return fillTrend(
@@ -118,6 +148,7 @@ export async function getDashboardExpenses(ctx: DashboardContext): Promise<Expen
     where: {
       userId: ctx.userId,
       accountId: ctx.accountId,
+      ...(ctx.shop ? { account: { shop: ctx.shop } } : {}),
       currency: ctx.currency,
       type: "EXPENSE",
       deletedAt: null,
@@ -147,13 +178,14 @@ export async function getDashboardExpenses(ctx: DashboardContext): Promise<Expen
 }
 
 export async function getDashboardRecent(ctx: DashboardContext): Promise<RecentTransaction[]> {
-  // Each source contributes at most ten candidates; merge before taking the shared last ten.
-  const [rows, payments] = await prisma.$transaction(
+  // At most ten events per source; expand loan cash-flow legs before the shared last ten.
+  const [rows, payments, loans, loanPayments] = await prisma.$transaction(
     [
       prisma.transaction.findMany({
         where: {
           userId: ctx.userId,
           accountId: ctx.accountId,
+          ...(ctx.shop ? { account: { shop: ctx.shop } } : {}),
           currency: ctx.currency,
           deletedAt: null,
           date: { lte: ctx.now },
@@ -185,6 +217,7 @@ export async function getDashboardRecent(ctx: DashboardContext): Promise<RecentT
         where: {
           userId: ctx.userId,
           accountId: ctx.accountId,
+          ...(ctx.shop ? { account: { shop: ctx.shop } } : {}),
           currency: ctx.currency,
           voidedAt: null,
           date: { lte: new Date(`${ctx.today}T00:00:00Z`) },
@@ -193,6 +226,44 @@ export async function getDashboardRecent(ctx: DashboardContext): Promise<RecentT
         take: 10,
         orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }],
         include: paymentInclude,
+      }),
+      prisma.accountLoan.findMany({
+        where: {
+          userId: ctx.userId,
+          currency: ctx.currency,
+          cancelledAt: null,
+          date: { lte: new Date(`${ctx.today}T00:00:00Z`) },
+          ...(ctx.shop
+            ? { OR: [{ lender: { shop: ctx.shop } }, { borrower: { shop: ctx.shop } }] }
+            : {}),
+          ...(ctx.accountId
+            ? { OR: [{ lenderAccountId: ctx.accountId }, { borrowerAccountId: ctx.accountId }] }
+            : {}),
+        },
+        take: 10,
+        orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+        include: loanLedgerInclude,
+      }),
+      prisma.accountLoanPayment.findMany({
+        where: {
+          userId: ctx.userId,
+          voidedAt: null,
+          date: { lte: new Date(`${ctx.today}T00:00:00Z`) },
+          loan: {
+            userId: ctx.userId,
+            currency: ctx.currency,
+            cancelledAt: null,
+            ...(ctx.shop
+              ? { OR: [{ lender: { shop: ctx.shop } }, { borrower: { shop: ctx.shop } }] }
+              : {}),
+            ...(ctx.accountId
+              ? { OR: [{ lenderAccountId: ctx.accountId }, { borrowerAccountId: ctx.accountId }] }
+              : {}),
+          },
+        },
+        take: 10,
+        orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+        include: loanPaymentLedgerInclude,
       }),
     ],
     { isolationLevel: "RepeatableRead" },
@@ -230,7 +301,43 @@ export async function getDashboardRecent(ctx: DashboardContext): Promise<RecentT
       } satisfies RecentTransaction,
     };
   });
-  return [...normal, ...debt]
+  type Loan = Prisma.AccountLoanGetPayload<{ include: typeof loanLedgerInclude }>;
+  const loanRows = (
+    event: { id: string; date: Date; amount: Prisma.Decimal; note: string; createdAt: Date },
+    loan: Loan,
+    repayment: boolean,
+  ) =>
+    (["out", "in"] as const).flatMap((direction) => {
+      const mapped = mapAccountLoanEvent(event, loan, repayment, direction, ctx.timeZone);
+      if (ctx.accountId && mapped.accountId !== ctx.accountId) return [];
+      if (ctx.shopAccountIds && !ctx.shopAccountIds.includes(mapped.accountId)) return [];
+      return [
+        {
+          createdAt: event.createdAt,
+          data: {
+            id: mapped.id,
+            amount: mapped.amount,
+            currency: mapped.currency,
+            type: mapped.type,
+            note: mapped.note,
+            date:
+              formatInTimeZone(event.createdAt, ctx.timeZone, "yyyy-MM-dd") === mapped.localDate
+                ? event.createdAt.toISOString()
+                : mapped.date,
+            account: mapped.accountName,
+            category: mapped.category,
+            isTransfer: false,
+            loanId: loan.id,
+            loanKind: repayment ? "ACCOUNT_REPAYMENT" : "ACCOUNT_LOAN",
+          } satisfies RecentTransaction,
+        },
+      ];
+    });
+  const internal = [
+    ...loans.flatMap((row) => loanRows(row, row, false)),
+    ...loanPayments.flatMap((row) => loanRows(row, row.loan, true)),
+  ];
+  return [...normal, ...debt, ...internal]
     .sort(
       (a, b) =>
         Date.parse(b.data.date) - Date.parse(a.data.date) ||
@@ -278,7 +385,7 @@ export async function getDashboardActionOptions(ctx: DashboardContext): Promise<
   const [accounts, categories] = await Promise.all([
     prisma.financialAccount.findMany({
       where: { userId: ctx.userId, isArchived: false },
-      select: { id: true, name: true, currency: true },
+      select: { id: true, name: true, currency: true, shop: true },
       orderBy: [{ isDefault: "desc" }, { name: "asc" }],
     }),
     prisma.category.findMany({

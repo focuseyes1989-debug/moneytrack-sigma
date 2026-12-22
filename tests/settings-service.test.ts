@@ -90,6 +90,8 @@ function fixture() {
     transaction: [],
     debt: [],
     debtPayment: [],
+    accountLoan: [],
+    accountLoanPayment: [],
     transactionTag: [],
     recurringRule: [],
     tag: [],

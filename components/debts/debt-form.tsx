@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useLanguage } from "@/components/auth/language";
 import { ComboBox } from "@/components/ui/combo-box";
@@ -94,6 +95,18 @@ export function DebtForm({
               "ရှိပြီးသား အကြွေးကို မှတ်ရန်ဖြစ်သည်။ အကြွေးထည့်/ပြင်ချိန် ငွေမပြောင်းပါ။ ပေးဆပ်/ပြန်ရငွေ မှတ်ချိန်မှ Account လက်ကျန်ပြောင်းမည်။",
             )}
           </p>
+          {!row && (
+            <Link
+              href="/debts?view=accounts&new=1"
+              onClick={close}
+              className="block rounded-xl border border-emerald-200 p-3 text-sm text-emerald-800 dark:border-emerald-800 dark:text-emerald-300"
+            >
+              {t(
+                "Lending between your accounts? Add an account loan →",
+                "ကိုယ့် Account အချင်းချင်း ချေးရန် →",
+              )}
+            </Link>
+          )}
           <fieldset disabled={busy} className="space-y-4">
             {label(
               "person",

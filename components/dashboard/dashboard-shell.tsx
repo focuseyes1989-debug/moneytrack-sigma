@@ -14,7 +14,7 @@ import {
 import { signOut } from "next-auth/react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { LanguageProvider, LanguageToggle } from "@/components/auth/language";
 import type { Language } from "@/lib/dashboard/types";
 import { useDashboardLanguage } from "./messages";
@@ -26,6 +26,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { NotificationBell } from "@/components/notifications/bell";
 import { useLanguage } from "@/components/auth/language";
 import { DisplayPreferencesProvider } from "@/components/settings/display-preferences";
+
+import { transactionsNavigationHref } from "@/lib/account-navigation";
 
 const subscribeToHydration = () => () => {};
 
@@ -41,6 +43,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const { t: budgetText } = useBudgetLanguage();
   const { t: reportText } = useReportLanguage();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { resolvedTheme, setTheme } = useTheme();
   const { language } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -62,10 +65,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
   const preferences = (
     <>
-      <div className="flex items-center justify-between gap-3 xl:contents [&_button]:min-h-11 [&_button]:min-w-11">
-        <span className="text-sm font-medium xl:hidden">
-          {language === "my" ? "ဘာသာစကား" : "Language"}
-        </span>
+      <div className="flex items-center [&_button]:min-h-11 [&_button]:min-w-11">
         <LanguageToggle persist compact onSelect={() => setMenuOpen(false)} />
       </div>
       <Link
@@ -73,18 +73,18 @@ function Shell({ children }: { children: React.ReactNode }) {
         onClick={() => setMenuOpen(false)}
         aria-label={language === "my" ? "ဆက်တင်များ" : "Settings"}
         title={language === "my" ? "ဆက်တင်များ" : "Settings"}
-        className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 xl:p-2.5"
+        className="flex min-h-11 items-center justify-center gap-2 rounded-full px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 xl:p-2.5"
       >
         <Settings size={19} aria-hidden="true" />
-        <span className="xl:hidden">{language === "my" ? "ဆက်တင်များ" : "Settings"}</span>
       </Link>
       <Link
         href="/debts"
+        aria-label={language === "my" ? "အကြွေးစာရင်း" : "Debts"}
+        title={language === "my" ? "အကြွေးစာရင်း" : "Debts"}
         onClick={() => setMenuOpen(false)}
-        className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-accent xl:hidden"
+        className="flex min-h-11 items-center justify-center gap-2 rounded-full px-3 py-2.5 text-sm hover:bg-accent xl:hidden"
       >
         <HandCoins size={19} aria-hidden="true" />
-        {language === "my" ? "အကြွေးစာရင်း" : "Debts"}
       </Link>
       <button
         type="button"
@@ -99,23 +99,19 @@ function Shell({ children }: { children: React.ReactNode }) {
             body: JSON.stringify({ theme: theme.toUpperCase() }),
           }).catch(() => {});
         }}
-        className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800 xl:border xl:border-slate-200 xl:p-2.5 xl:dark:border-slate-700"
+        className="flex min-h-11 items-center justify-center gap-2 rounded-full px-3 py-2.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800 xl:p-2.5"
       >
         <Sun size={17} className="hidden dark:block" aria-hidden="true" />
         <Moon size={17} className="dark:hidden" aria-hidden="true" />
-        <span className="xl:hidden">
-          {language === "my" ? "အလင်း / အမှောင်" : "Light / Dark theme"}
-        </span>
       </button>
       <button
         type="button"
         aria-label={d("signOut")}
         disabled={!hydrated}
         onClick={() => signOut({ redirectTo: "/login" })}
-        className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 xl:p-2.5"
+        className="flex min-h-11 items-center justify-center gap-2 rounded-full px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 xl:p-2.5"
       >
         <LogOut size={18} aria-hidden="true" />
-        <span className="xl:hidden">{d("signOut")}</span>
       </button>
     </>
   );
@@ -148,7 +144,7 @@ function Shell({ children }: { children: React.ReactNode }) {
               {d("overview")}
             </Link>
             <Link
-              href="/transactions"
+              href={transactionsNavigationHref(pathname, searchParams)}
               aria-current={pathname.startsWith("/transactions") ? "page" : undefined}
               className={
                 pathname.startsWith("/transactions")
@@ -205,17 +201,17 @@ function Shell({ children }: { children: React.ReactNode }) {
           </nav>
           <div
             aria-label={language === "my" ? "အမြန်ဆက်တင်များ" : "Quick settings"}
-            className="ml-auto flex shrink-0 items-center gap-2 [&>div>button]:min-h-11 [&>div>button]:min-w-11"
+            className="ml-auto flex shrink-0 items-center gap-1 [&>div>button]:min-h-11 [&>div>button]:min-w-11"
           >
             <NotificationBell />
-            <div className="hidden items-center gap-2 xl:flex">{preferences}</div>
+            <div className="hidden items-center gap-1 xl:flex">{preferences}</div>
             <Popover open={menuOpen} onOpenChange={setMenuOpen}>
               <PopoverTrigger asChild>
                 <button
                   type="button"
                   disabled={!hydrated}
                   aria-label={language === "my" ? "မီနူး" : "Menu"}
-                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 xl:hidden"
+                  className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 xl:hidden"
                 >
                   {menuOpen ? (
                     <X size={21} aria-hidden="true" />
@@ -228,7 +224,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                 align="end"
                 sideOffset={8}
                 aria-label={language === "my" ? "အမြန်ဆက်တင်များ" : "Quick settings"}
-                className="w-64 max-w-[calc(100vw-2rem)] space-y-2 rounded-2xl p-3 xl:hidden [&>button]:w-full [&>a]:w-full"
+                className="flex w-auto max-w-[calc(100vw-2rem)] flex-wrap items-center gap-1 rounded-2xl border-0 p-2 xl:hidden"
               >
                 {preferences}
               </PopoverContent>

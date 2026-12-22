@@ -1,3 +1,10 @@
+import {
+  isAccountLoanType,
+  accountLoanLedgerCount,
+  loanLedgerInclude,
+  loanPaymentLedgerInclude,
+  mapAccountLoanEvent,
+} from "@/lib/transactions/account-loan-ledger";
 import "server-only";
 import { Money } from "@/lib/dashboard/math";
 import { Prisma } from "@prisma/client";
@@ -61,7 +68,8 @@ export function transactionWhere(
   user: TransactionUser,
   filters: TransactionFilters,
 ): Prisma.TransactionWhereInput {
-  if (isDebtType(filters.type)) return { userId: user.id, id: { in: [] } };
+  if (isDebtType(filters.type) || isAccountLoanType(filters.type))
+    return { userId: user.id, id: { in: [] } };
   let end: Date | undefined;
   if (filters.to) {
     const next = new Date(`${filters.to}T12:00:00Z`);
@@ -74,9 +82,13 @@ export function transactionWhere(
     ...(filters.type === "TRANSFER"
       ? { transferGroupId: { not: null } }
       : filters.type === "INCOME" || filters.type === "EXPENSE"
-        ? { transferGroupId: null, type: filters.type }
+        ? {
+            ...(filters.account && filters.type === "INCOME" ? {} : { transferGroupId: null }),
+            type: filters.type,
+          }
         : {}),
     ...(filters.account ? { accountId: filters.account } : {}),
+    ...(filters.shop ? { account: { shop: filters.shop } } : {}),
     ...(filters.category
       ? { OR: [{ categoryId: filters.category }, { category: { parentId: filters.category } }] }
       : {}),
@@ -110,15 +122,16 @@ export async function listTransactions(user: TransactionUser, input: unknown) {
   return prisma.$transaction(
     async (tx) => {
       const paymentWhere = debtPaymentWhere(user, filters);
-      const [regularCount, paymentCount] = await Promise.all([
+      const [regularCount, paymentCount, loanCount] = await Promise.all([
         tx.transaction.count({ where }),
         tx.debtPayment.count({ where: paymentWhere }),
+        accountLoanLedgerCount(tx, user, filters),
       ]);
-      const total = regularCount + paymentCount;
+      const total = regularCount + paymentCount + loanCount;
       const pages = Math.max(1, Math.ceil(total / 20)),
         page = Math.min(pages, filters.page);
       const refs = await ledgerRefs(tx, user, filters, page);
-      const [regular, payments] = await Promise.all([
+      const [regular, payments, loans, loanPayments] = await Promise.all([
         tx.transaction.findMany({
           where: {
             userId: user.id,
@@ -133,15 +146,51 @@ export async function listTransactions(user: TransactionUser, input: unknown) {
           },
           include: paymentInclude,
         }),
+        tx.accountLoan.findMany({
+          where: {
+            userId: user.id,
+            cancelledAt: null,
+            id: { in: refs.filter((r) => r.source.startsWith("loan-")).map((r) => r.id) },
+          },
+          include: loanLedgerInclude,
+        }),
+        tx.accountLoanPayment.findMany({
+          where: {
+            userId: user.id,
+            voidedAt: null,
+            loan: { userId: user.id, cancelledAt: null },
+            id: { in: refs.filter((r) => r.source.startsWith("repayment-")).map((r) => r.id) },
+          },
+          include: loanPaymentLedgerInclude,
+        }),
       ]);
       const mapped = new Map<string, TransactionListRow>([
         ...regular.map((row) => [`transaction:${row.id}`, mapRow(row, user.timeZone)] as const),
         ...payments.map((row) => [`debt:${row.id}`, mapDebtPayment(row, user.timeZone)] as const),
       ]);
+      for (const loan of loans)
+        for (const direction of ["in", "out"] as const)
+          mapped.set(
+            `loan-${direction}:${loan.id}`,
+            mapAccountLoanEvent(loan, loan, false, direction, user.timeZone),
+          );
+      for (const payment of loanPayments)
+        for (const direction of ["in", "out"] as const)
+          mapped.set(
+            `repayment-${direction}:${payment.id}`,
+            mapAccountLoanEvent(payment, payment.loan, true, direction, user.timeZone),
+          );
       const rows = refs.map((ref) => mapped.get(`${ref.source}:${ref.id}`)!);
       const grouped = await tx.transaction.groupBy({
         by: ["currency", "type"],
-        where: { AND: [where, { transferGroupId: null }] },
+        where: {
+          AND: [
+            where,
+            filters.account
+              ? { OR: [{ transferGroupId: null }, { type: "INCOME" }] }
+              : { transferGroupId: null },
+          ],
+        },
         _sum: { amount: true },
       });
       const currencies = grouped.length
@@ -208,8 +257,8 @@ export async function getTransaction(
 export async function transactionOptions(user: TransactionUser, includeArchived = false) {
   const [accounts, categories, tags] = await Promise.all([
     prisma.financialAccount.findMany({
-      where: { userId: user.id, ...(includeArchived ? {} : { isArchived: false }) },
-      select: { id: true, name: true, currency: true, type: true },
+      where: { userId: user.id, isArchived: false },
+      select: { id: true, name: true, currency: true, shop: true, type: true },
       orderBy: [{ isDefault: "desc" }, { name: "asc" }],
     }),
     prisma.category.findMany({

@@ -13,9 +13,11 @@ export function CategoryTotals({
   datasets,
   filterCurrency = "all",
   accountId,
+  shop,
 }: {
   userId: string;
   accountId?: string;
+  shop?: string;
   datasets: CategoryTotalsData[];
   filterCurrency?: string;
 }) {
@@ -65,6 +67,7 @@ export function CategoryTotals({
         className="grid min-w-0 items-end gap-3 sm:grid-cols-2 lg:grid-cols-3"
       >
         {accountId && <input type="hidden" name="account" value={accountId} />}
+        {shop && <input type="hidden" name="shop" value={shop} />}
         <input type="hidden" hidden name="preset" value={preset} />
         <DateRangePicker
           from={range.from}

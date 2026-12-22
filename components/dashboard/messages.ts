@@ -24,6 +24,8 @@ const en = {
   recent: "Recent transactions",
   debtPayment: "Debt payment",
   debtCollection: "Debt collection",
+  accountLoan: "Account loan",
+  accountRepayment: "Account loan repayment",
   latestTen: "Your latest 10 entries",
   budgets: "Budget watch",
   closestLimit: "Budgets closest to their limit",
@@ -89,6 +91,8 @@ type Key = keyof typeof en;
 const my: Record<Key, string> = {
   debtPayment: "အကြွေးပေးဆပ်ငွေ",
   debtCollection: "အကြွေးပြန်ရငွေ",
+  accountLoan: "Account ချေးငွေ",
+  accountRepayment: "Account ချေးငွေ ပြန်ဆပ်ခြင်း",
   overview: "အနှစ်ချုပ်",
   greeting: "မင်္ဂလာပါ",
   subtitle: "နေ့စဉ်ငွေကြေးကို ရှင်းလင်းစွာ စီမံကြမယ်။",

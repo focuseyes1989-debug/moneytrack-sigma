@@ -100,6 +100,8 @@ model User {
   budgetNotifications BudgetNotification[]
   debts               Debt[]
   debtPayments        DebtPayment[]
+  accountLoans        AccountLoan[]
+  accountLoanPayments AccountLoanPayment[]
 }
 
 // NextAuth adapter requires Account for OAuth identities.
@@ -142,11 +144,14 @@ model VerificationToken {
 }
 
 model FinancialAccount {
+  loansGiven     AccountLoan[]        @relation("LoanLender")
+  loansTaken     AccountLoan[]        @relation("LoanBorrower")
   debtPayments   DebtPayment[]
   isDefault      Boolean              @default(false)
   version        Int                  @default(1)
   id             String               @id @default(cuid())
   userId         String
+  shop           String               @default("") @db.VarChar(60)
   name           String               @db.VarChar(100)
   type           FinancialAccountType @default(CASH)
   currency       Currency             @default(MMK)
@@ -161,12 +166,57 @@ model FinancialAccount {
   // Compound references enforce owner and account currency for every entry.
   @@unique([userId, id, currency])
   @@unique([userId, name])
+  @@index([userId, shop, isArchived])
   @@index([userId, isArchived])
 }
 
 enum DebtType {
   PAYABLE
   RECEIVABLE
+}
+
+// Internal loans move cash between two owned, same-currency accounts.
+// They never create income/expense Transaction rows.
+model AccountLoan {
+  id                String               @id @default(cuid())
+  userId            String
+  lenderAccountId   String
+  borrowerAccountId String
+  currency          Currency
+  amount            Decimal              @db.Decimal(20, 2)
+  date              DateTime             @db.Date
+  dueDate           DateTime?            @db.Date
+  note              String               @default("") @db.VarChar(500)
+  requestKey        String               @unique @db.Uuid
+  version           Int                  @default(1)
+  cancelledAt       DateTime?            @db.Timestamptz(3)
+  createdAt         DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime             @updatedAt @db.Timestamptz(3)
+  user              User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  lender            FinancialAccount     @relation("LoanLender", fields: [userId, lenderAccountId, currency], references: [userId, id, currency], onDelete: Restrict, onUpdate: Restrict)
+  borrower          FinancialAccount     @relation("LoanBorrower", fields: [userId, borrowerAccountId, currency], references: [userId, id, currency], onDelete: Restrict, onUpdate: Restrict)
+  payments          AccountLoanPayment[]
+
+  @@unique([userId, id])
+  @@index([userId, cancelledAt, date])
+  @@index([userId, lenderAccountId])
+  @@index([userId, borrowerAccountId])
+}
+
+model AccountLoanPayment {
+  id         String      @id @default(cuid())
+  userId     String
+  loanId     String
+  amount     Decimal     @db.Decimal(20, 2)
+  date       DateTime    @db.Date
+  note       String      @default("") @db.VarChar(500)
+  requestKey String      @unique @db.Uuid
+  voidedAt   DateTime?   @db.Timestamptz(3)
+  createdAt  DateTime    @default(now()) @db.Timestamptz(3)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  loan       AccountLoan @relation(fields: [userId, loanId], references: [userId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId, loanId, voidedAt, date])
 }
 
 model Debt {

@@ -144,7 +144,6 @@ export async function deleteCategory(userId: string, id: string) {
   return prisma.$transaction(async (tx) => {
     await lock(tx, userId);
     const category = await owned(tx, userId, id);
-    if (category.isDefault) throw new TransactionError("defaultLocked", 403);
     if (await tx.category.count({ where: { userId, parentId: id, isArchived: false } }))
       throw new TransactionError("groupHasChildren", 409);
     if (referenced(category)) {

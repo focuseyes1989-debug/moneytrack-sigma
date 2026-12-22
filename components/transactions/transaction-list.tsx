@@ -19,7 +19,6 @@ import {
   ArrowUpRight,
   Download,
   Filter,
-  Plus,
   Trash2,
   Paperclip,
 } from "lucide-react";
@@ -72,7 +71,7 @@ export function TransactionList({
     data.filters.sort !== "date_desc" ? data.filters.sort : "",
   ].filter((value) => value !== undefined && value !== "").length;
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(advancedFilterCount > 0);
-  const selectable = data.rows.filter((row) => !row.debtId);
+  const selectable = data.rows.filter((row) => !row.debtId && !row.loanId);
   const allRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (allRef.current)
@@ -93,18 +92,34 @@ export function TransactionList({
     router.push(`/transactions?${params}`);
   };
   const dateLabel = (row: TransactionRow) => display.date(row.date, timeZone);
+  const typeTone = (row: { kind: string; type: string }) =>
+    row.kind !== "INCOME" && row.kind !== "EXPENSE"
+      ? "text-blue-700 dark:text-blue-300"
+      : row.type === "INCOME"
+        ? "text-emerald-700 dark:text-emerald-300"
+        : "text-rose-700 dark:text-rose-300";
+  const iconTone = (row: { kind: string; type: string }) =>
+    `${typeTone(row)} ${row.kind !== "INCOME" && row.kind !== "EXPENSE" ? "bg-blue-50 dark:bg-blue-950" : row.type === "INCOME" ? "bg-emerald-50 dark:bg-emerald-950" : "bg-rose-50 dark:bg-rose-950"}`;
   const amountLabel = (row: TransactionRow) =>
     `${row.type === "INCOME" ? "+" : "−"}\u00a0\u00a0${formatMoney(row.amount, row.currency, language)}`;
   const typeLabel = (row: TransactionRow) =>
-    row.kind === "DEBT_PAYMENT"
-      ? t("debtPayment")
-      : row.kind === "DEBT_COLLECTION"
-        ? t("debtCollection")
-        : t(row.kind === "TRANSFER" ? "transfer" : row.type === "INCOME" ? "income" : "expense");
+    row.kind === "ACCOUNT_LOAN"
+      ? t("accountLoan")
+      : row.kind === "ACCOUNT_REPAYMENT"
+        ? t("accountRepayment")
+        : row.kind === "DEBT_PAYMENT"
+          ? t("debtPayment")
+          : row.kind === "DEBT_COLLECTION"
+            ? t("debtCollection")
+            : t(
+                row.kind === "TRANSFER" ? "transfer" : row.type === "INCOME" ? "income" : "expense",
+              );
   const rowHref = (row: TransactionRow) =>
-    row.debtId
-      ? `/debts?type=${row.kind === "DEBT_PAYMENT" ? "PAYABLE" : "RECEIVABLE"}&status=ALL#debt-${row.debtId}`
-      : `/transactions/${row.id}`;
+    row.loanId
+      ? `/debts?view=accounts&status=ALL#loan-${row.loanId}`
+      : row.debtId
+        ? `/debts?type=${row.kind === "DEBT_PAYMENT" ? "PAYABLE" : "RECEIVABLE"}&status=ALL#debt-${row.debtId}`
+        : `/transactions/${row.id}`;
   const {
     formRef,
     pending: rangePending,
@@ -117,21 +132,7 @@ export function TransactionList({
   });
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold leading-loose">{t("transactions")}</h1>
-          <p className="mt-1 text-sm leading-loose text-slate-500 dark:text-slate-400">
-            {t("titleHint")}
-          </p>
-        </div>
-        <Link
-          href="/transactions/new"
-          className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white"
-        >
-          <Plus size={18} />
-          {t("new")}
-        </Link>
-      </div>
+      <h1 className="sr-only">{t("transactions")}</h1>
       <AccountTabs
         accounts={options.accounts}
         selected={data.filters.account}
@@ -162,6 +163,7 @@ export function TransactionList({
           }}
         >
           <input type="hidden" name="account" value={data.filters.account ?? ""} />
+          <input type="hidden" name="shop" value={data.filters.shop ?? ""} />
           <DateRangePicker
             from={dateRange.from}
             to={dateRange.to}
@@ -175,25 +177,22 @@ export function TransactionList({
           <label className="block min-w-0 text-xs font-medium text-slate-600 dark:text-slate-400">
             {t("type")}
             <ComboBox name="type" defaultValue={data.filters.type} className={filterInputClass}>
-              {["", "INCOME", "EXPENSE", "TRANSFER", "DEBT_PAYMENT", "DEBT_COLLECTION"].map(
-                (value) => (
-                  <option key={value} value={value}>
-                    {t(
-                      value === ""
-                        ? "all"
-                        : value === "INCOME"
-                          ? "income"
-                          : value === "EXPENSE"
-                            ? "expense"
-                            : value === "DEBT_PAYMENT"
-                              ? "debtPayment"
-                              : value === "DEBT_COLLECTION"
-                                ? "debtCollection"
-                                : "transfer",
-                    )}
-                  </option>
-                ),
-              )}
+              {(
+                [
+                  ["", "all"],
+                  ["INCOME", "income"],
+                  ["EXPENSE", "expense"],
+                  ["TRANSFER", "transfer"],
+                  ["DEBT_PAYMENT", "debtPayment"],
+                  ["DEBT_COLLECTION", "debtCollection"],
+                  ["ACCOUNT_LOAN", "accountLoan"],
+                  ["ACCOUNT_REPAYMENT", "accountRepayment"],
+                ] as const
+              ).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {t(label)}
+                </option>
+              ))}
             </ComboBox>
           </label>
           <label className="block min-w-0 text-xs font-medium text-slate-600 dark:text-slate-400">
@@ -429,8 +428,10 @@ export function TransactionList({
                         <input
                           type="checkbox"
                           checked={selected.has(row.id)}
-                          disabled={busy || !!row.debtId}
-                          title={row.debtId ? t("manageDebt") : undefined}
+                          disabled={busy || !!row.debtId || !!row.loanId}
+                          title={
+                            row.loanId ? t("manageLoan") : row.debtId ? t("manageDebt") : undefined
+                          }
                           onChange={() => toggle(row.id)}
                           aria-label={`${t("selectEntry")} ${dateLabel(row)} ${row.amount} ${row.currency}`}
                           className="h-4 w-4 accent-emerald-700"
@@ -441,7 +442,7 @@ export function TransactionList({
                       </td>
                       <td className="p-4">
                         <Link href={rowHref(row)} className="flex items-center gap-2 font-medium">
-                          <span className="rounded-lg bg-slate-100 p-2 dark:bg-slate-800">
+                          <span className={`rounded-lg p-2 ${iconTone(row)}`}>
                             <CategoryIcon
                               icon={row.category.icon}
                               transfer={row.kind === "TRANSFER"}
@@ -453,7 +454,7 @@ export function TransactionList({
                             ) : (
                               <CategoryName category={row.category} />
                             )}
-                            <small className="mt-1 block text-xs font-normal text-slate-500">
+                            <small className={`mt-1 block text-xs font-medium ${typeTone(row)}`}>
                               {typeLabel(row)}
                             </small>
                           </span>
@@ -494,8 +495,10 @@ export function TransactionList({
                     <input
                       type="checkbox"
                       checked={selected.has(row.id)}
-                      disabled={busy || !!row.debtId}
-                      title={row.debtId ? t("manageDebt") : undefined}
+                      disabled={busy || !!row.debtId || !!row.loanId}
+                      title={
+                        row.loanId ? t("manageLoan") : row.debtId ? t("manageDebt") : undefined
+                      }
                       onChange={() => toggle(row.id)}
                       aria-label={`${t("selectEntry")} ${dateLabel(row)} ${row.amount} ${row.currency}`}
                       className="mt-1 h-4 w-4 shrink-0 accent-emerald-700"
@@ -503,7 +506,9 @@ export function TransactionList({
                     <Link href={rowHref(row)} className="min-w-0 flex-1">
                       <div className="flex justify-between gap-2">
                         <span className="flex items-center gap-2 text-sm font-medium">
-                          <Icon size={16} />
+                          <span className={`rounded-lg p-2 ${iconTone(row)}`}>
+                            <Icon size={16} aria-hidden="true" />
+                          </span>
                           {row.kind === "TRANSFER" ? (
                             t("transfer")
                           ) : (
@@ -518,7 +523,7 @@ export function TransactionList({
                       </div>
                       <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                         {row.accountName} · {dateLabel(row)}
-                        {row.debtId && (
+                        {(row.debtId || row.loanId) && (
                           <span className="mt-1 block font-medium text-blue-700 dark:text-blue-300">
                             {typeLabel(row)}
                           </span>

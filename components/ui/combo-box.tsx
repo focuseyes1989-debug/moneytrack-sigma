@@ -96,16 +96,19 @@ export const ComboBox = forwardRef<HTMLSelectElement, ComponentProps<"select">>(
           : null,
         title:
           field.getAttribute("aria-label") || label || (my ? "ရွေးချယ်ပါ" : "Choose an option"),
-        choices: Array.from(field.options).map((option) => ({
-          value: option.value,
-          label: option.label,
-          group:
-            option.parentElement instanceof HTMLOptGroupElement ? option.parentElement.label : "",
-          disabled:
-            option.disabled ||
-            (option.parentElement instanceof HTMLOptGroupElement && option.parentElement.disabled),
-          selected: option.selected,
-        })),
+        choices: Array.from(field.options)
+          .filter((option) => !option.hidden)
+          .map((option) => ({
+            value: option.value,
+            label: option.label,
+            group:
+              option.parentElement instanceof HTMLOptGroupElement ? option.parentElement.label : "",
+            disabled:
+              option.disabled ||
+              (option.parentElement instanceof HTMLOptGroupElement &&
+                option.parentElement.disabled),
+            selected: option.selected,
+          })),
       });
       return true;
     };

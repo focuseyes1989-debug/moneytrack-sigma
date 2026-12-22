@@ -4,6 +4,7 @@ import { fromZonedTime } from "date-fns-tz";
 import type { TransactionUser } from "./access";
 import type { TransactionFilters } from "./validation";
 import type { TransactionListRow } from "./types";
+import { accountLoanLedgerSql, type AccountLoanLedgerSource } from "./account-loan-ledger";
 
 export const isDebtType = (type: string) => type === "DEBT_PAYMENT" || type === "DEBT_COLLECTION";
 export function debtPaymentWhere(
@@ -21,6 +22,7 @@ export function debtPaymentWhere(
       ...(filters.type ? { type: filters.type === "DEBT_PAYMENT" ? "PAYABLE" : "RECEIVABLE" } : {}),
     },
     ...(filters.account ? { accountId: filters.account } : {}),
+    ...(filters.shop ? { account: { shop: filters.shop } } : {}),
     ...(filters.currency ? { currency: filters.currency } : {}),
     ...(filters.from || filters.to
       ? {
@@ -67,12 +69,20 @@ export async function ledgerRefs(
     transactions.push(
       f.type === "TRANSFER"
         ? Prisma.sql`t."transferGroupId" IS NOT NULL`
-        : Prisma.sql`t."transferGroupId" IS NULL AND t.type::text=${f.type}`,
+        : Prisma.sql`${f.account && f.type === "INCOME" ? Prisma.empty : Prisma.sql`t."transferGroupId" IS NULL AND`} t.type::text=${f.type}`,
     );
   }
   if (f.account) {
     transactions.push(Prisma.sql`t."accountId"=${f.account}`);
     payments.push(Prisma.sql`p."accountId"=${f.account}`);
+  }
+  if (f.shop) {
+    transactions.push(
+      Prisma.sql`EXISTS (SELECT 1 FROM "FinancialAccount" a WHERE a.id=t."accountId" AND a."userId"=${user.id} AND a.shop=${f.shop})`,
+    );
+    payments.push(
+      Prisma.sql`EXISTS (SELECT 1 FROM "FinancialAccount" a WHERE a.id=p."accountId" AND a."userId"=${user.id} AND a.shop=${f.shop})`,
+    );
   }
   if (f.currency) {
     transactions.push(Prisma.sql`t.currency::text=${f.currency}`);
@@ -113,13 +123,15 @@ export async function ledgerRefs(
   const [field, direction] = f.sort.split("_");
   const order = field === "amount" ? Prisma.sql`amount` : Prisma.sql`date`;
   const dir = direction === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
-  return tx.$queryRaw<{ id: string; source: "transaction" | "debt" }[]>`
+  return tx.$queryRaw<{ id: string; source: "transaction" | "debt" | AccountLoanLedgerSource }[]>`
     SELECT id,source FROM (
       SELECT t.id,'transaction' AS source,t.date,t.amount FROM "Transaction" t WHERE ${Prisma.join(transactions, " AND ")}
       UNION ALL
       SELECT p.id,'debt' AS source,((p.date+TIME '12:00:00') AT TIME ZONE ${user.timeZone}) AS date,p.amount
       FROM "DebtPayment" p JOIN "Debt" d ON d.id=p."debtId" AND d."userId"=p."userId"
       WHERE ${Prisma.join(payments, " AND ")}
+      UNION ALL
+      ${accountLoanLedgerSql(user, f)}
     ) ledger ORDER BY ${order} ${dir},id DESC,source DESC LIMIT 20 OFFSET ${(page - 1) * 20}
   `;
 }

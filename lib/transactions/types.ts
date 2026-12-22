@@ -26,6 +26,12 @@ export type TransactionDetail = TransactionRow & {
   frequency: "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 };
 export type TransactionListRow = Omit<TransactionRow, "kind"> & {
-  kind: TransactionRow["kind"] | "DEBT_PAYMENT" | "DEBT_COLLECTION";
+  kind:
+    | TransactionRow["kind"]
+    | "DEBT_PAYMENT"
+    | "DEBT_COLLECTION"
+    | "ACCOUNT_LOAN"
+    | "ACCOUNT_REPAYMENT";
   debtId?: string;
+  loanId?: string;
 };

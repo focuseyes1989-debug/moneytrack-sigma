@@ -14,3 +14,16 @@ test("react-pdf creates English and Burmese report fixtures with embedded fonts"
     await fs.writeFile(`tmp/pdfs/report-${language}.pdf`, bytes);
   }
 });
+test("PDF exports contain separate account loan totals in English and Burmese", async () => {
+  const report = structuredClone(sampleReport);
+  report.accountLoans = [
+    { type: "LOAN", currency: "MMK", amount: "10000.00", count: 1 },
+    { type: "REPAYMENT", currency: "MMK", amount: "2500.00", count: 2 },
+  ];
+  await fs.mkdir("tmp/pdfs", { recursive: true });
+  for (const language of ["en", "my"] as const) {
+    const bytes = await exportReportPdf(report, language);
+    assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+    await fs.writeFile(`tmp/pdfs/report-account-loans-${language}.pdf`, bytes);
+  }
+});

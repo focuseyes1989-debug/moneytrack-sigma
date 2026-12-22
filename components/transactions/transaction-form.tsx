@@ -4,7 +4,7 @@ import { currencyFlag, currencyOptionLabel } from "@/lib/currency-display";
 import Link from "next/link";
 import { MobileDisclosure } from "@/components/ui/mobile-disclosure";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ArrowLeftRight, ArrowDownLeft, ArrowUpRight } from "lucide-react";
@@ -47,17 +47,23 @@ export function TransactionForm({
   useTransactionKeyboard();
   const { t, language } = useTransactionLanguage();
   const router = useRouter();
+  const params = useSearchParams();
+  const [shop, setShop] = useState(
+    options.accounts.find((a) => a.id === detail?.accountId)?.shop ?? params.get("shop") ?? "",
+  );
+  const shops = [...new Set(options.accounts.map((a) => a.shop).filter((v): v is string => !!v))];
   const [uploadBusy, setUploadBusy] = useState(false),
     [message, setMessage] = useState(saved ? "saved" : ""),
     [success, setSuccess] = useState(saved);
   const [confirmDelete, setConfirmDelete] = useState(false),
     [deleteBusy, setDeleteBusy] = useState(false);
   const [createdAccounts, setCreatedAccounts] = useState<
-    { id: string; name: string; currency: Currency }[]
+    { id: string; name: string; currency: Currency; shop?: string }[]
   >([]);
   const [creatingAccount, setCreatingAccount] = useState(false);
   const defaultCurrency =
     detail?.currency ??
+    options.accounts.find((a) => a.id === params.get("account"))?.currency ??
     (options.accounts.some((a) => a.currency === currency)
       ? currency
       : (options.accounts[0]?.currency ?? currency));
@@ -68,7 +74,11 @@ export function TransactionForm({
     amount: detail?.amount ?? "",
     currency: defaultCurrency,
     accountId:
-      detail?.accountId ?? options.accounts.find((a) => a.currency === defaultCurrency)?.id ?? "",
+      detail?.accountId ??
+      options.accounts.find((a) => a.id === params.get("account"))?.id ??
+      options.accounts.find((a) => a.currency === defaultCurrency && (!shop || a.shop === shop))
+        ?.id ??
+      "",
     toAccountId: detail?.toAccountId ?? "",
     exchangeRate: detail?.exchangeRate ?? "",
     exchangeRateInverse: detail?.exchangeRateInverse ?? false,
@@ -106,14 +116,21 @@ export function TransactionForm({
     ...options.accounts,
     ...createdAccounts.filter((account) => !options.accounts.some((a) => a.id === account.id)),
   ];
-  const accounts = allAccounts.filter((account) => account.currency === selectedCurrency);
+  const accounts = allAccounts.filter(
+    (account) => account.currency === selectedCurrency && (!shop || account.shop === shop),
+  );
   useEffect(() => {
-    if (kind === "TRANSFER" || (detail && selectedCurrency === detail.currency)) {
+    if (
+      kind === "TRANSFER" ||
+      (detail &&
+        selectedCurrency === detail.currency &&
+        (options.accounts.find((a) => a.id === detail.accountId)?.shop ?? "") === shop)
+    ) {
       setCreatingAccount(false);
       return;
     }
     const matching = [...options.accounts, ...createdAccounts].filter(
-      (a) => a.currency === selectedCurrency,
+      (a) => a.currency === selectedCurrency && (!shop || a.shop === shop),
     );
     if (matching.length) {
       if (!matching.some((a) => a.id === accountId))
@@ -124,7 +141,7 @@ export function TransactionForm({
     let cancelled = false;
     setCreatingAccount(true);
     setMessage("");
-    void prepareQuickEntryAccount(selectedCurrency)
+    void prepareQuickEntryAccount(selectedCurrency, shop)
       .then((result) => {
         if (cancelled) return;
         if (result.ok) {
@@ -150,7 +167,16 @@ export function TransactionForm({
     return () => {
       cancelled = true;
     };
-  }, [detail, kind, selectedCurrency, accountId, options.accounts, createdAccounts, setValue]);
+  }, [
+    detail,
+    kind,
+    selectedCurrency,
+    accountId,
+    options.accounts,
+    createdAccounts,
+    setValue,
+    shop,
+  ]);
   const targets = allAccounts.filter((account) => account.id !== accountId);
   const target = targets.find((account) => account.id === watch("toAccountId"));
   const disabled = isSubmitting || uploadBusy || deleteBusy || creatingAccount;
@@ -324,6 +350,34 @@ export function TransactionForm({
           )}
           <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-2">
             <div>
+              {shops.length > 0 && (
+                <label className="mb-3 block text-sm font-medium">
+                  {language === "my" ? "ဆိုင်" : "Shop"}
+                  <ComboBox
+                    aria-label={language === "my" ? "ဆိုင်" : "Shop"}
+                    value={shop}
+                    className={inputClass}
+                    onChange={(e) => {
+                      setShop(e.target.value);
+                      setValue(
+                        "accountId",
+                        allAccounts.find(
+                          (a) =>
+                            a.currency === selectedCurrency &&
+                            (!e.target.value || a.shop === e.target.value),
+                        )?.id ?? "",
+                      );
+                    }}
+                  >
+                    <option value="">{language === "my" ? "ဆိုင်အားလုံး" : "All shops"}</option>
+                    {shops.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </ComboBox>
+                </label>
+              )}
               <label htmlFor="accountId" className="block text-sm font-medium">
                 {t("account")}
               </label>

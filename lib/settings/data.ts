@@ -27,6 +27,8 @@ export async function exportData(user: TransactionUser, format: "json" | "csv") 
         tx.tag.count({ where }),
         tx.debt.count({ where }),
         tx.debtPayment.count({ where }),
+        tx.accountLoan.count({ where }),
+        tx.accountLoanPayment.count({ where }),
       ]);
       if (counts.reduce((a, b) => a + b, 0) > 20000)
         throw new TransactionError("exportTooLarge", 413);
@@ -42,6 +44,8 @@ export async function exportData(user: TransactionUser, format: "json" | "csv") 
         notifications,
         debts,
         debtPayments,
+        accountLoans,
+        accountLoanPayments,
       ] = await Promise.all([
         tx.user.findUniqueOrThrow({
           where: { id: user.id },
@@ -88,6 +92,8 @@ export async function exportData(user: TransactionUser, format: "json" | "csv") 
         tx.notification.findMany({ where, select: notificationSelect }),
         tx.debt.findMany({ where }),
         tx.debtPayment.findMany({ where }),
+        tx.accountLoan.findMany({ where }),
+        tx.accountLoanPayment.findMany({ where }),
       ]);
       const data = {
         version: 1,
@@ -103,6 +109,8 @@ export async function exportData(user: TransactionUser, format: "json" | "csv") 
         notifications,
         debts,
         debtPayments,
+        accountLoans,
+        accountLoanPayments,
       };
       if (format === "json") return JSON.stringify(data, null, 2);
       const rows: string[][] = [
@@ -141,6 +149,8 @@ export async function exportData(user: TransactionUser, format: "json" | "csv") 
         notifications,
         debts,
         debtPayments,
+        accountLoans,
+        accountLoanPayments,
       }))
         for (const item of items)
           rows.push([
@@ -289,6 +299,8 @@ export async function deleteUser(userId: string, deviceId: string, raw: unknown)
           create: { pathname: row.pathname },
           update: {},
         });
+      await tx.accountLoanPayment.deleteMany({ where: { userId } });
+      await tx.accountLoan.deleteMany({ where: { userId } });
       await tx.debtPayment.deleteMany({ where: { userId } });
       await tx.debt.deleteMany({ where: { userId } });
       await tx.transaction.deleteMany({ where: { userId } });

@@ -1,9 +1,10 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
+import { parse } from "csv-parse/sync";
 import { reportFilterSchema, resolveReportRange, calendarDays } from "../lib/reports/range";
 import { percentChange, reportPlotSeries, monthKeys, dayKeys } from "../lib/reports/math";
-import { exportReportCsv } from "../lib/reports/export-tables";
+import { exportReportCsv, reportTables } from "../lib/reports/export-tables";
 import { exportReportXlsx } from "../lib/reports/export-xlsx";
 import { sampleReport } from "./fixtures/report";
 const filters = (preset: string, extra = {}) => reportFilterSchema.parse({ preset, ...extra });
@@ -90,4 +91,36 @@ test("Excel export preserves exact money and stores formula-like notes as string
   assert.equal(top.G5.v, "=1+1");
   assert.equal(top.G5.t, "s");
   assert.equal(top.G5.f, undefined);
+});
+test("CSV and Excel put internal loan totals in a separate section and leave all income/expense values unchanged", () => {
+  const report = structuredClone(sampleReport);
+  const summary = structuredClone(report.summary);
+  report.accountLoans = [
+    { type: "LOAN", currency: "MMK", amount: "999999999999999999.99", count: 1 },
+    { type: "REPAYMENT", currency: "MMK", amount: "2500.25", count: 2 },
+    { type: "LOAN", currency: "THB", amount: "99.00", count: 1 },
+  ];
+  const tables = reportTables(report, "en");
+  const loans = tables.find((table) => table.name === "Account loans")!;
+  assert.equal(loans.rows.length, 3);
+  assert.deepEqual(loans.rows[1], ["Account loans lent", "999999999999999999.99", 1, "MMK"]);
+  assert.deepEqual(loans.rows[2], ["Account loan repayments", "2500.25", 2, "MMK"]);
+  const csv = exportReportCsv(report, "en");
+  assert.ok(csv.includes("Internal account loans"));
+  const rows = parse(csv, { bom: true, relax_column_count: true }) as string[][];
+  assert.deepEqual(
+    rows.find((row) => row[0] === "Account loan repayments"),
+    ["Account loan repayments", "2500.25", "2", "MMK"],
+  );
+  assert.ok(!rows.some((row) => row[3] === "THB"));
+  assert.ok(exportReportCsv(report, "my").includes("Account ချေးပေးငွေစုစုပေါင်း"));
+  const workbook = XLSX.read(exportReportXlsx(report, "en"), { type: "buffer" });
+  assert.equal(workbook.SheetNames.length, 8);
+  const sheet = workbook.Sheets["Account loans"];
+  assert.equal(sheet.B2.v, "999999999999999999.99");
+  assert.equal(sheet.B2.t, "s");
+  assert.equal(sheet.B3.v, "2500.25");
+  assert.equal(workbook.Sheets.Summary.B6.v, sampleReport.summary.income);
+  assert.equal(workbook.Sheets.Summary.B7.v, sampleReport.summary.expense);
+  assert.deepEqual(report.summary, summary);
 });
